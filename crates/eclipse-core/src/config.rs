@@ -635,6 +635,19 @@ fn is_macos_app_bundle_dir(exe_dir: &Path) -> bool {
     )
 }
 
+fn dev_repo_root_from_exe_dir(exe_dir: &Path) -> Option<PathBuf> {
+    let mut comps = exe_dir.components().rev();
+    match (comps.next(), comps.next()) {
+        (
+            Some(std::path::Component::Normal(profile)),
+            Some(std::path::Component::Normal(target)),
+        ) if target == "target" && (profile == "release" || profile == "debug") => {
+            exe_dir.parent().and_then(|p| p.parent()).map(Path::to_path_buf)
+        }
+        _ => None,
+    }
+}
+
 fn current_home_dir() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .filter(|s| !s.is_empty())
@@ -656,6 +669,7 @@ pub fn resolve_installed_paths(
     let cwd = clean_windows_path(cwd.to_path_buf());
     let exe_dir = exe_dir.map(|p| clean_windows_path(p.to_path_buf()));
     let home_dir = home_dir.map(|p| clean_windows_path(p.to_path_buf()));
+    let dev_repo_root = exe_dir.as_deref().and_then(dev_repo_root_from_exe_dir);
 
     let in_app_bundle = is_macos
         && exe_dir
@@ -677,6 +691,9 @@ pub fn resolve_installed_paths(
     env_candidates.push(cwd.join(".env"));
     if let Some(ref ed) = exe_dir {
         env_candidates.push(ed.join(".env"));
+    }
+    if let Some(ref dev_root) = dev_repo_root {
+        env_candidates.push(dev_root.join(".env"));
     }
     env_candidates.push(cwd.join("..").join(".env"));
 
@@ -722,6 +739,9 @@ pub fn resolve_installed_paths(
     if let Some(ref res) = mac_resources_dir {
         static_candidates.push(res.join("static"));
     }
+    if let Some(ref dev_root) = dev_repo_root {
+        static_candidates.push(dev_root.join("static"));
+    }
     static_candidates.push(cwd.join("..").join("static"));
     static_candidates.push(cwd.join("..").join("..").join("static"));
     let static_fallback = exe_dir
@@ -736,6 +756,9 @@ pub fn resolve_installed_paths(
     }
     if let Some(ref res) = mac_resources_dir {
         templates_candidates.push(res.join("templates"));
+    }
+    if let Some(ref dev_root) = dev_repo_root {
+        templates_candidates.push(dev_root.join("templates"));
     }
     templates_candidates.push(cwd.join("..").join("templates"));
     templates_candidates.push(cwd.join("..").join("..").join("templates"));
@@ -1134,6 +1157,46 @@ mod tests {
         assert_eq!(
             resolved.templates_dir,
             clean_windows_path(resources_dir.join("templates"))
+        );
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_resolve_installed_paths_windows_target_release_exe() {
+        let base = std::env::temp_dir().join(format!("eclipse_paths_rel_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let repo = base.join("repo");
+        let exe_dir = repo.join("target").join("release");
+        let other_cwd = base.join("other_cwd");
+        fs::create_dir_all(&exe_dir).unwrap();
+        fs::create_dir_all(&other_cwd).unwrap();
+        fs::create_dir_all(repo.join("static")).unwrap();
+        fs::create_dir_all(repo.join("templates")).unwrap();
+        fs::write(repo.join(".env"), "SERVER_PORT=8000\n").unwrap();
+
+        // Simulate launching target\release\eclipse-desktop.exe with cwd = target\release
+        let from_exe_cwd = resolve_installed_paths(&exe_dir, Some(&exe_dir), None, false);
+        assert_eq!(from_exe_cwd.env_file, clean_windows_path(repo.join(".env")));
+        assert_eq!(
+            from_exe_cwd.static_dir,
+            clean_windows_path(repo.join("static"))
+        );
+        assert_eq!(
+            from_exe_cwd.templates_dir,
+            clean_windows_path(repo.join("templates"))
+        );
+
+        // Simulate launching target\release\eclipse-desktop.exe from an unrelated cwd
+        let from_other_cwd = resolve_installed_paths(&other_cwd, Some(&exe_dir), None, false);
+        assert_eq!(from_other_cwd.env_file, clean_windows_path(repo.join(".env")));
+        assert_eq!(
+            from_other_cwd.static_dir,
+            clean_windows_path(repo.join("static"))
+        );
+        assert_eq!(
+            from_other_cwd.templates_dir,
+            clean_windows_path(repo.join("templates"))
         );
 
         let _ = fs::remove_dir_all(&base);

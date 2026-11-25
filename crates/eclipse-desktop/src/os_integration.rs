@@ -382,6 +382,29 @@ pub fn open_lan_firewall(port: u16) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 fn windows_desktop_dir() -> PathBuf {
+    let mut cmd = Command::new("powershell");
+    cmd.args([
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-WindowStyle",
+        "Hidden",
+        "-Command",
+        "[Environment]::GetFolderPath('Desktop')",
+    ])
+    .creation_flags(CREATE_NO_WINDOW);
+    if let Ok(out) = cmd.output() {
+        if out.status.success() {
+            let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if !raw.is_empty() {
+                let shell_desktop = PathBuf::from(raw);
+                if shell_desktop.is_dir() {
+                    return shell_desktop;
+                }
+            }
+        }
+    }
+
     let profile = std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
@@ -392,6 +415,33 @@ fn windows_desktop_dir() -> PathBuf {
     profile.join("Desktop")
 }
 
+/// Resolves the working directory containing `static/` for a desktop shortcut target.
+fn resolve_shortcut_working_dir(target_exe: &Path) -> PathBuf {
+    let Some(parent) = target_exe.parent() else {
+        return PathBuf::from(".");
+    };
+    if parent.join("static").is_dir() {
+        return parent.to_path_buf();
+    }
+    if let Some(repo_root) = parent.parent().and_then(|p| p.parent()) {
+        if repo_root.join("static").is_dir() {
+            return repo_root.to_path_buf();
+        }
+    }
+    parent.to_path_buf()
+}
+
+/// Resolves the icon file path for a Windows shortcut, preferring `static/icons/eclipse_app.ico`.
+#[cfg(any(target_os = "windows", test))]
+fn resolve_shortcut_icon_path(target_exe: &Path, work_dir: &Path) -> PathBuf {
+    let ico = work_dir.join("static").join("icons").join("eclipse_app.ico");
+    if ico.is_file() {
+        ico
+    } else {
+        target_exe.to_path_buf()
+    }
+}
+
 /// Creates a desktop shortcut pointing to `target_exe`.
 pub fn create_desktop_shortcut(target_exe: &Path) -> Result<(), String> {
     #[cfg(target_os = "windows")]
@@ -400,16 +450,14 @@ pub fn create_desktop_shortcut(target_exe: &Path) -> Result<(), String> {
         std::fs::create_dir_all(&desktop)
             .map_err(|e| format!("Failed to create Desktop dir: {e}"))?;
         let shortcut_path = desktop.join("Eclipse Media Server.lnk");
-        let work_dir = target_exe
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| PathBuf::from("."));
+        let work_dir = resolve_shortcut_working_dir(target_exe);
+        let icon_path = resolve_shortcut_icon_path(target_exe, &work_dir);
 
         let ps_cmd = "$ws = New-Object -ComObject WScript.Shell; \
              $s = $ws.CreateShortcut($env:ECLIPSE_LNK_PATH); \
              $s.TargetPath = $env:ECLIPSE_TARGET_EXE; \
-             $s.WorkingDirectory = $env:ECLIPSE_WORKDIR; \
-             $s.IconLocation = $env:ECLIPSE_TARGET_EXE; \
+             $s.WorkingDirectory = $env:ECLIPSE_WORK_DIR; \
+             $s.IconLocation = $env:ECLIPSE_ICON_PATH; \
              $s.Save()";
 
         let mut cmd = Command::new("powershell");
@@ -424,7 +472,8 @@ pub fn create_desktop_shortcut(target_exe: &Path) -> Result<(), String> {
         ])
         .env("ECLIPSE_LNK_PATH", &shortcut_path)
         .env("ECLIPSE_TARGET_EXE", target_exe)
-        .env("ECLIPSE_WORKDIR", &work_dir)
+        .env("ECLIPSE_WORK_DIR", &work_dir)
+        .env("ECLIPSE_ICON_PATH", &icon_path)
         .creation_flags(CREATE_NO_WINDOW);
 
         let out = cmd
@@ -817,5 +866,45 @@ mod tests {
         let nonexistent = Path::new("/definitely/does/not/exist_eclipse_test_dir");
         let args_no_init = build_pick_folder_child_args(out, Some(nonexistent));
         assert_eq!(args_no_init.len(), 3);
+    }
+
+    #[test]
+    fn test_resolve_shortcut_working_dir_and_icon_target_release() {
+        let base = std::env::temp_dir().join(format!("eclipse_lnk_rel_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let repo = base.join("EclipseMediaServer-Rust");
+        let exe_dir = repo.join("target").join("release");
+        let icons_dir = repo.join("static").join("icons");
+        std::fs::create_dir_all(&exe_dir).unwrap();
+        std::fs::create_dir_all(&icons_dir).unwrap();
+        let exe_path = exe_dir.join("eclipse-desktop.exe");
+        let ico_path = icons_dir.join("eclipse_app.ico");
+        std::fs::write(&exe_path, b"").unwrap();
+        std::fs::write(&ico_path, b"").unwrap();
+
+        let work_dir = resolve_shortcut_working_dir(&exe_path);
+        assert_eq!(work_dir, repo);
+        assert_eq!(resolve_shortcut_icon_path(&exe_path, &work_dir), ico_path);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_resolve_shortcut_working_dir_and_icon_portable() {
+        let base = std::env::temp_dir().join(format!("eclipse_lnk_port_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let portable = base.join("EclipsePortable");
+        let icons_dir = portable.join("static").join("icons");
+        std::fs::create_dir_all(&icons_dir).unwrap();
+        let exe_path = portable.join("eclipse-desktop.exe");
+        let ico_path = icons_dir.join("eclipse_app.ico");
+        std::fs::write(&exe_path, b"").unwrap();
+        std::fs::write(&ico_path, b"").unwrap();
+
+        let work_dir = resolve_shortcut_working_dir(&exe_path);
+        assert_eq!(work_dir, portable);
+        assert_eq!(resolve_shortcut_icon_path(&exe_path, &work_dir), ico_path);
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

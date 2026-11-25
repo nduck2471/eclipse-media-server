@@ -4,4 +4,5 @@
 .env
 EclipseData/
 cloudflared.exe
+*.exe
 dist/
