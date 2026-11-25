@@ -1,0 +1,1442 @@
+use std::fs;
+use std::io::{Cursor, Read};
+use std::path::PathBuf;
+
+use axum::body::Body;
+use axum::http::{header, Request, StatusCode};
+use image::{DynamicImage, ImageBuffer, ImageFormat, Rgb};
+use serde_json::{json, Value};
+use tower::ServiceExt;
+use zip::ZipArchive;
+
+use eclipse_core::config::AppConfig;
+use eclipse_core::license::compute_license_key;
+use eclipse_core::security::{aes_gcm_decrypt_bytes, compute_totp_at, now_unix};
+use eclipse_server::middleware::is_local_or_tailscale_ip;
+use eclipse_server::{build_router, AppState};
+
+struct TempFixture {
+    root: PathBuf,
+    static_dir: PathBuf,
+    templates_dir: PathBuf,
+}
+
+impl TempFixture {
+    fn new(name: &str) -> Self {
+        let base = std::env::temp_dir().join(format!(
+            "eclipse_srv_it_{name}_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let root = base.join("media");
+        let static_dir = base.join("static");
+        let templates_dir = base.join("templates");
+        fs::create_dir_all(root.join("vacation")).unwrap();
+        fs::create_dir_all(&static_dir).unwrap();
+        fs::create_dir_all(&templates_dir).unwrap();
+
+        // Write a real 64x64 PNG inside root and vacation
+        let img = DynamicImage::ImageRgb8(ImageBuffer::from_fn(64, 64, |x, y| {
+            Rgb([(x * 3) as u8, (y * 3) as u8, 120])
+        }));
+        let mut png_bytes = Vec::new();
+        img.write_to(&mut Cursor::new(&mut png_bytes), ImageFormat::Png)
+            .unwrap();
+        fs::write(root.join("photo.png"), &png_bytes).unwrap();
+        fs::write(root.join("vacation/clip.png"), &png_bytes).unwrap();
+        fs::write(root.join("cover.jpg"), b"fakejpg-stream-payload-0123456789").unwrap();
+        fs::write(
+            root.join("sub.srt"),
+            "1\r\n00:00:01,000 --> 00:00:02,500\r\nXin chao\r\n",
+        )
+        .unwrap();
+
+        fs::write(static_dir.join("index.html"), b"<html>Eclipse</html>").unwrap();
+        fs::write(static_dir.join("logo.svg"), b"<svg><circle r='10'/></svg>").unwrap();
+        fs::write(
+            templates_dir.join("share_studio.html"),
+            b"<html><script>const T='__SHARE_TOKEN__';const P='__SHARE_PIN__';const D=__INITIAL_DATA_JSON__;</script></html>",
+        )
+        .unwrap();
+        fs::write(
+            templates_dir.join("control_center.html"),
+            b"<html>ControlCenter</html>",
+        )
+        .unwrap();
+
+        Self {
+            root,
+            static_dir,
+            templates_dir,
+        }
+    }
+
+    fn base(&self) -> PathBuf {
+        self.root.parent().unwrap().to_path_buf()
+    }
+}
+
+impl Drop for TempFixture {
+    fn drop(&mut self) {
+        if let Some(parent) = self.root.parent() {
+            let _ = fs::remove_dir_all(parent);
+        }
+    }
+}
+
+fn setup_app(fx: &TempFixture, extra_env: &str) -> (AppState, axum::Router) {
+    let env_path = fx.base().join(".env");
+    fs::write(
+        &env_path,
+        format!(
+            "ECLIPSE_ROOT={}\nECLIPSE_PASSWORD=pass1234\nECLIPSE_SECRET=rust_secret_abc\n{extra_env}",
+            fx.root.display()
+        ),
+    )
+    .unwrap();
+
+    let mut cfg =
+        AppConfig::load(Some(env_path), None, Some(0), Some(fx.static_dir.clone())).unwrap();
+    cfg.templates_dir = fx.templates_dir.clone();
+    let state = AppState::from_config(cfg).unwrap();
+    let app = build_router(state.clone());
+    (state, app)
+}
+
+async fn login_token(app: &axum::Router) -> String {
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"password":"pass1234"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(resp.into_body(), 1024 * 64).await.unwrap();
+    let v: Value = serde_json::from_slice(&body).unwrap();
+    v["token"].as_str().unwrap().to_string()
+}
+
+fn multipart_body(boundary: &str, field_name: &str, filename: &str, data: &[u8]) -> Vec<u8> {
+    let mut buf = Vec::new();
+    buf.extend_from_slice(
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"{field_name}\"; filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    buf.extend_from_slice(data);
+    buf.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    buf
+}
+
+#[tokio::test]
+async fn test_stage1_api_parity_and_sandbox() {
+    let fx = TempFixture::new("parity");
+    let (state, app) = setup_app(&fx, "");
+
+    state
+        .db
+        .with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO files (rel_path, name, is_dir, media_type, size, mtime) VALUES ('cover.jpg', 'cover.jpg', 0, 'image', 31, 1700000000)",
+                [],
+            )?;
+            conn.execute(
+                "INSERT INTO tags (id, name, color) VALUES (1, 'Featured', '#c25e1a')",
+                [],
+            )?;
+            conn.execute(
+                "INSERT INTO file_tags (rel_path, tag_id) VALUES ('cover.jpg', 1)",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+    // 1. Health endpoint
+    let resp = app
+        .clone()
+        .oneshot(Request::builder().uri("/api/health").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(resp.into_body(), 1024 * 64).await.unwrap();
+    let v: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(v["engine"], "rust-axum");
+    assert_eq!(v["version"], "1.0.0");
+
+    // 2. Protected route rejects unauthenticated access
+    let resp_unauth = app
+        .clone()
+        .oneshot(Request::builder().uri("/api/system/info").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(resp_unauth.status(), StatusCode::UNAUTHORIZED);
+
+    // 3. Wrong password returns 401
+    let resp_bad = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"password":"wrong"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_bad.status(), StatusCode::UNAUTHORIZED);
+
+    // 4. Valid login returns 200 + token + both HttpOnly cookies
+    let resp_ok = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"password":"pass1234"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_ok.status(), StatusCode::OK);
+    let set_cookies: Vec<String> = resp_ok
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|h| h.to_str().unwrap().to_string())
+        .collect();
+    assert!(set_cookies.iter().any(|c| c.starts_with("eclipse_token=")));
+    assert!(set_cookies.iter().any(|c| c.starts_with("lumina_token=")));
+
+    let login_bytes = axum::body::to_bytes(resp_ok.into_body(), 1024 * 64).await.unwrap();
+    let login_json: Value = serde_json::from_slice(&login_bytes).unwrap();
+    let token = login_json["token"].as_str().unwrap().to_string();
+
+    // 5. Authorized /api/system/info
+    let resp_info = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/system/info")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_info.status(), StatusCode::OK);
+
+    // 6. Authorized /api/fs/list returns folder with previews & tagged file
+    let resp_fs = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/list?path=")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_fs.status(), StatusCode::OK);
+    let fs_bytes = axum::body::to_bytes(resp_fs.into_body(), 1024 * 64).await.unwrap();
+    let fs_json: Value = serde_json::from_slice(&fs_bytes).unwrap();
+    let items = fs_json["items"].as_array().unwrap();
+    let vacation = items.iter().find(|i| i["name"] == "vacation").unwrap();
+    assert_eq!(vacation["is_dir"], true);
+    assert_eq!(vacation["item_count"], 1);
+    assert_eq!(vacation["preview_thumbs"][0], "vacation/clip.png");
+    let cover = items.iter().find(|i| i["name"] == "cover.jpg").unwrap();
+    assert_eq!(cover["tags"][0]["name"], "Featured");
+
+    // 7. Authorized /api/tags returns count = 1
+    let resp_tags = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/tags")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_tags.status(), StatusCode::OK);
+    let tags_bytes = axum::body::to_bytes(resp_tags.into_body(), 1024 * 64).await.unwrap();
+    let tags_json: Value = serde_json::from_slice(&tags_bytes).unwrap();
+    assert_eq!(tags_json[0]["name"], "Featured");
+    assert_eq!(tags_json[0]["count"], 1);
+
+    // 8. Traversal attempt blocked with 403 Forbidden
+    let resp_trav = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/list?path=../secret")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_trav.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn test_waf_dual_domain_geo_ban_and_headers() {
+    assert!(is_local_or_tailscale_ip("127.0.0.1"));
+    assert!(is_local_or_tailscale_ip("10.1.2.3"));
+    assert!(is_local_or_tailscale_ip("192.168.1.50"));
+    assert!(is_local_or_tailscale_ip("172.16.0.1"));
+    assert!(is_local_or_tailscale_ip("100.64.0.1"));
+    assert!(is_local_or_tailscale_ip("100.127.255.254"));
+    assert!(!is_local_or_tailscale_ip("8.8.8.8"));
+    assert!(!is_local_or_tailscale_ip("100.128.0.1"));
+
+    let fx = TempFixture::new("waf");
+    let (state, app) = setup_app(&fx, "TUNNEL_MODE=ngrok\nNGROK_DOMAIN=admin.ngrok-free.app\n");
+    let token = login_token(&app).await;
+
+    // Security headers on normal route + HSTS on HTTPS
+    let resp_sec = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/system/info")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header("x-forwarded-proto", "https")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_sec.status(), StatusCode::OK);
+    assert_eq!(resp_sec.headers().get("x-content-type-options").unwrap(), "nosniff");
+    assert_eq!(resp_sec.headers().get("x-frame-options").unwrap(), "SAMEORIGIN");
+    assert_eq!(resp_sec.headers().get("server").unwrap(), "Eclipse-Rust-Shield");
+    assert!(resp_sec.headers().get("strict-transport-security").is_some());
+    assert!(resp_sec.headers().get("content-security-policy").is_some());
+    assert!(resp_sec
+        .headers()
+        .get(header::CACHE_CONTROL)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .contains("no-store"));
+
+    // Disposable trycloudflare.com host blocks admin routes even with Bearer token, allows share assets
+    let resp_disp_blocked = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .header(header::HOST, "random-sub.trycloudflare.com")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_disp_blocked.status(), StatusCode::NOT_FOUND);
+    let fake_html = String::from_utf8(
+        axum::body::to_bytes(resp_disp_blocked.into_body(), 1024 * 16)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(fake_html.contains("nginx"));
+
+    let resp_disp_asset = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/apple-touch-icon.png")
+                .header(header::HOST, "random-sub.trycloudflare.com")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_disp_asset.status(), StatusCode::OK);
+
+    // Public proxy (ngrok host) without trusted device returns fake nginx 404 on admin API
+    let resp_proxy_untrusted = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .header(header::HOST, "admin.ngrok-free.app")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_proxy_untrusted.status(), StatusCode::NOT_FOUND);
+
+    // Public proxy with valid trust_key sets cookie and allows access
+    let resp_trust_link = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/trust-link")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_trust_link.status(), StatusCode::OK);
+    let tl_json: Value = serde_json::from_slice(
+        &axum::body::to_bytes(resp_trust_link.into_body(), 1024 * 16)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let magic_url = tl_json["magic_url"].as_str().unwrap();
+    let key_param = magic_url.split("key=").nth(1).unwrap();
+
+    let resp_proxy_q = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/health?trust_key={key_param}"))
+                .header(header::HOST, "admin.ngrok-free.app")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_proxy_q.status(), StatusCode::OK);
+    assert!(resp_proxy_q
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .any(|v| v.to_str().unwrap().starts_with("lumina_trusted_device=")));
+
+    // Geo-Block foreign IP (using CF-IPCountry header to avoid network dependency)
+    let resp_fw = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/firewall")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"geo_block_foreign":true}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_fw.status(), StatusCode::OK);
+
+    let resp_us = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .header("x-forwarded-for", "198.51.100.10")
+                .header("cf-ipcountry", "US")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_us.status(), StatusCode::FORBIDDEN);
+
+    let resp_vn = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .header("x-forwarded-for", "198.51.100.10")
+                .header("cf-ipcountry", "VN")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_vn.status(), StatusCode::OK);
+
+    // Turn off geo-block, test brute-force 429 ban & unban
+    let _ = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/firewall")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"geo_block_foreign":false}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    for _ in 0..5 {
+        let r = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/auth/login")
+                    .header("x-forwarded-for", "203.0.113.55")
+                    .header("x-trusted-device", key_param)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"password":"bad"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
+    }
+    let banned_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .header("x-forwarded-for", "203.0.113.55")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(banned_resp.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(state.security.is_ip_banned("203.0.113.55").is_some());
+
+    let unban_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/api/system/bans/203.0.113.55")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(unban_resp.status(), StatusCode::OK);
+    assert!(state.security.is_ip_banned("203.0.113.55").is_none());
+}
+
+#[tokio::test]
+async fn test_auth_2fa_devices_license_settings_and_logos() {
+    let fx = TempFixture::new("auth_sys");
+    let (_state, app) = setup_app(&fx, "ECLIPSE_RELEASE_RESTRICTED=1\n");
+    let token = login_token(&app).await;
+
+    // 1. Standard license initially restricted
+    let lic_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/system/license")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(lic_resp.status(), StatusCode::OK);
+    let lic_json: Value = serde_json::from_slice(
+        &axum::body::to_bytes(lic_resp.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(lic_json["is_pro"], false);
+    let hwid = lic_json["hwid"].as_str().unwrap().to_string();
+
+    // 2. Pair 2 devices -> 3rd blocked by standard 2-device limit
+    for idx in 0..2 {
+        let tl = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/system/trust-link")
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(tl.status(), StatusCode::OK);
+        let tl_j: Value = serde_json::from_slice(
+            &axum::body::to_bytes(tl.into_body(), 1024 * 16).await.unwrap(),
+        )
+        .unwrap();
+        let code = tl_j["pairing_code"].as_str().unwrap();
+        let act = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/auth/trust-device?code={code}"))
+                    .header(header::USER_AGENT, format!("TestDevice/{idx}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(act.status(), StatusCode::OK);
+    }
+
+    let tl_3 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/trust-link")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(tl_3.status(), StatusCode::FORBIDDEN);
+
+    // 3. Activate Pro license -> unlimited devices unlocked
+    let valid_key = compute_license_key(&hwid);
+    let act_lic = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/license/activate")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({ "license_key": valid_key }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(act_lic.status(), StatusCode::OK);
+    let act_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(act_lic.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(act_j["license"]["is_pro"], true);
+
+    let devs_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/system/devices")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let devs_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(devs_resp.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(devs_j["device_count"], 2);
+    assert_eq!(devs_j["max_devices"], 9999);
+    let first_dev_id = devs_j["devices"][0]["id"].as_str().unwrap().to_string();
+
+    let del_dev = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(format!("/api/system/devices/{first_dev_id}"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(del_dev.status(), StatusCode::OK);
+
+    let revoke_all = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/trust-revoke")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(revoke_all.status(), StatusCode::OK);
+
+    // 4. 2FA setup / enable / login with OTP / disable
+    let setup_2fa = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/2fa/setup")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let setup_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(setup_2fa.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    let secret = setup_j["secret"].as_str().unwrap();
+    let otp = compute_totp_at(secret, now_unix() / 30).unwrap();
+
+    let enable_2fa = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/2fa/enable")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({ "code": otp }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(enable_2fa.status(), StatusCode::OK);
+
+    let login_no_otp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"password":"pass1234"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(login_no_otp.status(), StatusCode::UNAUTHORIZED);
+
+    let login_with_otp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({ "password": "pass1234", "otp_code": otp }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(login_with_otp.status(), StatusCode::OK);
+
+    let disable_2fa = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/2fa/disable")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({ "code": "", "password": "pass1234" }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(disable_2fa.status(), StatusCode::OK);
+
+    // 5. Settings, tunnel-domain, scan, logos, logout
+    let settings_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/settings")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"app_lang":"en","app_theme":"light"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(settings_resp.status(), StatusCode::OK);
+
+    let tunnel_proxy_reject = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/tunnel-domain")
+                .header("x-forwarded-for", "1.2.3.4")
+                .header("x-trusted-device", "")
+                .body(Body::from("{}"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(tunnel_proxy_reject.status(), StatusCode::NOT_FOUND);
+
+    let tunnel_ok = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/tunnel-domain")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"share_domain":"https://share.trycloudflare.com","admin_domain":"https://adm.ngrok.app"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(tunnel_ok.status(), StatusCode::OK);
+
+    let scan_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/scan")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(scan_resp.status(), StatusCode::OK);
+
+    let logo_png = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/system/logo.png?size=128&transparent=true")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(logo_png.status(), StatusCode::OK);
+    let png_bytes = axum::body::to_bytes(logo_png.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    assert!(png_bytes.starts_with(b"\x89PNG"));
+
+    let logo_svg = app
+        .clone()
+        .oneshot(Request::builder().uri("/logo.svg").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(logo_svg.status(), StatusCode::OK);
+
+    let pwa_icon = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/system/pwa-icon/512.png")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pwa_icon.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn test_files_chunk_upload_trash_readonly_tags_and_search() {
+    let fx = TempFixture::new("files");
+    let (_state, app) = setup_app(&fx, "");
+    let token = login_token(&app).await;
+
+    // 1. Mkdir, rename, move, tree
+    let mkdir_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/mkdir")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"parent_dir":"","folder_name":"projects"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(mkdir_r.status(), StatusCode::OK);
+
+    let rename_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/rename")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"rel_path":"projects","new_name":"work"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rename_r.status(), StatusCode::OK);
+
+    let tree_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/tree")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(tree_r.status(), StatusCode::OK);
+    let tree_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(tree_r.into_body(), 1024 * 64).await.unwrap(),
+    )
+    .unwrap();
+    assert!(tree_j["folders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["rel_path"] == "work"));
+
+    // 2. Chunked upload (2 chunks with nested rel_file_path) + status
+    let b1 = "BOUND1";
+    let c1_body = multipart_body(b1, "chunk", "big.txt", b"Hello_");
+    let up_c1 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/upload/chunk?upload_id=up123&path=work&rel_file_path=sub/big.txt&chunk_index=0&total_chunks=2&offset=0&total_size=11")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={b1}"))
+                .body(Body::from(c1_body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(up_c1.status(), StatusCode::OK);
+    let c1_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(up_c1.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(c1_j["completed"], false);
+    assert_eq!(c1_j["uploaded_bytes"], 6);
+
+    let status_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/upload/status?upload_id=up123")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let st_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(status_r.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(st_j["uploaded_bytes"], 6);
+
+    let c2_body = multipart_body(b1, "chunk", "big.txt", b"World");
+    let up_c2 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/upload/chunk?upload_id=up123&path=work&rel_file_path=sub/big.txt&chunk_index=1&total_chunks=2&offset=6&total_size=11")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={b1}"))
+                .body(Body::from(c2_body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(up_c2.status(), StatusCode::OK);
+    let c2_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(up_c2.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(c2_j["completed"], true);
+    assert_eq!(c2_j["rel_path"], "work/sub/big.txt");
+    assert_eq!(fs::read(fx.root.join("work/sub/big.txt")).unwrap(), b"Hello_World");
+
+    // 3. Read-only mode blocks mutations with 403
+    let ro_on = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/read-only")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"enabled":true}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ro_on.status(), StatusCode::OK);
+
+    let blocked_mkdir = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/mkdir")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"parent_dir":"","folder_name":"nope"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(blocked_mkdir.status(), StatusCode::FORBIDDEN);
+
+    // Turn read-only off
+    let _ = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/read-only")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"enabled":false}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    // 4. Delete -> Trash -> Restore -> Delete permanently
+    let del_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/delete")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"rel_paths":["work/sub/big.txt"]}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(del_r.status(), StatusCode::OK);
+    assert!(!fx.root.join("work/sub/big.txt").exists());
+
+    let trash_list = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/trash")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let trash_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(trash_list.into_body(), 1024 * 64).await.unwrap(),
+    )
+    .unwrap();
+    let trash_id = trash_j[0]["id"].as_str().unwrap().to_string();
+
+    let restore_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/api/trash/{trash_id}/restore"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(restore_r.status(), StatusCode::OK);
+    assert!(fx.root.join("work/sub/big.txt").exists());
+
+    // 5. Tags CRUD (bright color gets contrast-adjusted) + batch-action + search
+    let tag_create = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/tags")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r##"{"name":"Bright","color":"#ffffff"}"##))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(tag_create.status(), StatusCode::OK);
+    let tag_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(tag_create.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    assert_ne!(tag_j["color"], "#ffffff");
+    let tag_id = tag_j["id"].as_i64().unwrap();
+
+    let batch_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/files/tags/batch-action")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "rel_paths": ["photo.png"],
+                        "tag_ids": [tag_id],
+                        "mode": "toggle"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(batch_r.status(), StatusCode::OK);
+    let batch_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(batch_r.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(batch_j["updated_tags"]["photo.png"][0]["name"], "Bright");
+
+    let search_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/search?tag_ids={tag_id}&only_files=true"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(search_r.status(), StatusCode::OK);
+    let search_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(search_r.into_body(), 1024 * 64).await.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(search_j["items"].as_array().unwrap().len(), 1);
+    assert_eq!(search_j["items"][0]["rel_path"], "photo.png");
+
+    // Recent endpoint
+    let recent_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/recent?media_type=image&limit=10")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(recent_r.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn test_media_thumb_range_stream_and_subtitle() {
+    let fx = TempFixture::new("media");
+    let (_state, app) = setup_app(&fx, "");
+    let token = login_token(&app).await;
+
+    // 1. Thumbnail generation + ETag 304
+    let thumb_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/media/thumb?path=photo.png&size=sm")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(thumb_r.status(), StatusCode::OK);
+    assert_eq!(thumb_r.headers().get(header::CONTENT_TYPE).unwrap(), "image/webp");
+    let etag = thumb_r.headers().get(header::ETAG).unwrap().to_str().unwrap().to_string();
+
+    let thumb_304 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/media/thumb?path=photo.png&size=sm")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::IF_NONE_MATCH, &etag)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(thumb_304.status(), StatusCode::NOT_MODIFIED);
+
+    // 2. Range 206 & 416 streaming
+    let range_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/media/stream?path=cover.jpg")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::RANGE, "bytes=0-6")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(range_r.status(), StatusCode::PARTIAL_CONTENT);
+    let part = axum::body::to_bytes(range_r.into_body(), 1024).await.unwrap();
+    assert_eq!(&part[..], b"fakejpg");
+
+    let range_416 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/media/stream?path=cover.jpg")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::RANGE, "bytes=99999-")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(range_416.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+
+    // 3. Subtitle .srt -> WebVTT
+    let sub_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/media/subtitle?path=sub.srt")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sub_r.status(), StatusCode::OK);
+    assert_eq!(
+        sub_r.headers().get(header::CONTENT_TYPE).unwrap(),
+        "text/vtt; charset=utf-8"
+    );
+    let vtt = String::from_utf8(
+        axum::body::to_bytes(sub_r.into_body(), 1024 * 16)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(vtt.starts_with("WEBVTT"));
+    assert!(vtt.contains("00:00:01.000 --> 00:00:02.500"));
+}
+
+#[tokio::test]
+async fn test_shares_pin_ratelimit_e2ee_zip_and_desktop() {
+    let fx = TempFixture::new("shares");
+    let (state, app) = setup_app(&fx, "");
+    let token = login_token(&app).await;
+
+    // Seed tag on photo.png
+    state
+        .db
+        .with_conn(|conn| {
+            conn.execute("INSERT INTO tags (id, name, color) VALUES (1, 'ShareTag', '#2563eb')", [])?;
+            conn.execute("INSERT INTO file_tags (rel_path, tag_id) VALUES ('photo.png', 1)", [])?;
+            Ok(())
+        })
+        .unwrap();
+
+    // 1. Create PIN-protected E2EE share for root folder
+    let create_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/share")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"rel_path":"","hours":24,"pin_code":"9999","strip_metadata":true,"hide_filename":false,"e2ee":true,"e2ee_key":"mysecretkey"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(create_r.status(), StatusCode::OK);
+    let create_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(create_r.into_body(), 1024 * 16).await.unwrap(),
+    )
+    .unwrap();
+    let share_tok = create_j["token"].as_str().unwrap().to_string();
+    assert_eq!(share_tok.len(), 12);
+
+    // 2. Wrong PIN 5 times -> 429 Retry-After
+    for i in 0..5 {
+        let r = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/public/s/{share_tok}/list?pin=0000"))
+                    .header("x-forwarded-for", "198.51.100.77")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        if i < 4 {
+            assert_eq!(r.status(), StatusCode::FORBIDDEN);
+        } else {
+            assert_eq!(r.status(), StatusCode::TOO_MANY_REQUESTS);
+            assert!(r.headers().get(header::RETRY_AFTER).is_some());
+        }
+    }
+
+    // 3. Valid PIN from another IP -> Share Studio HTML + JSON list with tags
+    let studio_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/s/{share_tok}?pin=9999"))
+                .header(header::USER_AGENT, "Mozilla/5.0 (iPhone) Safari/604.1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(studio_r.status(), StatusCode::OK);
+    let studio_html = String::from_utf8(
+        axum::body::to_bytes(studio_r.into_body(), 1024 * 128)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(studio_html.contains(&share_tok));
+    assert!(studio_html.contains("ShareTag"));
+
+    // 4. E2EE raw image fetch with X-E2E-Proof decrypts back to valid PNG
+    let proof = "client-proof-xyz";
+    let raw_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/public/s/{share_tok}/raw?sub=photo.png&pin=9999"))
+                .header("x-e2e-proof", proof)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(raw_r.status(), StatusCode::OK);
+    assert_eq!(raw_r.headers().get("x-eclipse-enc").unwrap(), "aes-gcm");
+    assert_eq!(raw_r.headers().get("x-e2ee-cipher").unwrap(), "AES-256-GCM");
+    let enc_bytes = axum::body::to_bytes(raw_r.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    let dec = aes_gcm_decrypt_bytes(&enc_bytes, proof).unwrap();
+    let decoded = image::load_from_memory(&dec).unwrap();
+    assert_eq!(decoded.width(), 64);
+
+    // 5. Public ZIP download
+    let zip_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/public/s/{share_tok}/zip?pin=9999"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(zip_r.status(), StatusCode::OK);
+    assert_eq!(zip_r.headers().get(header::CONTENT_TYPE).unwrap(), "application/zip");
+    let zip_bytes = axum::body::to_bytes(zip_r.into_body(), 2 * 1024 * 1024)
+        .await
+        .unwrap();
+    let mut archive = ZipArchive::new(Cursor::new(zip_bytes)).unwrap();
+    assert!(archive.len() >= 3);
+    let mut entry = archive.by_name("cover.jpg").unwrap();
+    let mut content = Vec::new();
+    entry.read_to_end(&mut content).unwrap();
+    assert_eq!(content, b"fakejpg-stream-payload-0123456789");
+
+    // 6. Owner radar logs & share list & revoke
+    let logs_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/shares/{share_tok}/logs"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(logs_r.status(), StatusCode::OK);
+    let logs_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(logs_r.into_body(), 1024 * 64).await.unwrap(),
+    )
+    .unwrap();
+    assert!(logs_j["total_access"].as_i64().unwrap() >= 2);
+
+    let del_share = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(format!("/api/shares/{share_tok}"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(del_share.status(), StatusCode::OK);
+
+    // 7. Desktop Control Center routes (loopback allowed)
+    let cc_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/control-center")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cc_r.status(), StatusCode::OK);
+
+    let ds_r = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/desktop/state")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ds_r.status(), StatusCode::OK);
+    let ds_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(ds_r.into_body(), 1024 * 64).await.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(ds_j["app_version"], "1.0.0");
+}

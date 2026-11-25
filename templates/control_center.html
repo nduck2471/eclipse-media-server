@@ -1,0 +1,2943 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Eclipse Media Server — Control Center</title>
+  <link rel="icon" type="image/png" href="../static/icons/eclipse_logo.png" />
+
+  <style>
+    /* =====================================================================
+       SOLAR STUDIO TYPOGRAPHY (100% OFFLINE VARIABLE FONTS)
+       ===================================================================== */
+    @font-face {
+      font-family: 'Inter';
+      src: url('../static/fonts/inter-vietnamese-var.woff2') format('woff2'),
+           url('/static/fonts/inter-vietnamese-var.woff2') format('woff2'),
+           url('/fonts/inter-vietnamese-var.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+      unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+    }
+    @font-face {
+      font-family: 'Inter';
+      src: url('../static/fonts/inter-latin-var.woff2') format('woff2'),
+           url('/static/fonts/inter-latin-var.woff2') format('woff2'),
+           url('/fonts/inter-latin-var.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('../static/fonts/jetbrainsmono-vietnamese-var.woff2') format('woff2'),
+           url('/static/fonts/jetbrainsmono-vietnamese-var.woff2') format('woff2'),
+           url('/fonts/jetbrainsmono-vietnamese-var.woff2') format('woff2');
+      font-weight: 100 800;
+      font-style: normal;
+      font-display: swap;
+      unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('../static/fonts/jetbrainsmono-latin-var.woff2') format('woff2'),
+           url('/static/fonts/jetbrainsmono-latin-var.woff2') format('woff2'),
+           url('/fonts/jetbrainsmono-latin-var.woff2') format('woff2');
+      font-weight: 100 800;
+      font-style: normal;
+      font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+
+    /* =====================================================================
+       DESIGN SYSTEM TOKENS & TONAL LAYERING (3 TIERS, ZERO TEXT GRADIENT)
+       ===================================================================== */
+    :root, html.dark {
+      --bg-canvas: #09090b;
+      --bg-surface: #111114;
+      --bg-surface-elevated: #18181c;
+      --bg-surface-hover: #222228;
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --border-medium: rgba(212, 163, 89, 0.22);
+      --primary: #c25e1a;
+      --primary-hover: #d46d27;
+      --accent-gold: #d4a359;
+      --accent-amber: #b45309;
+      --accent-emerald: #10b981;
+      --accent-rose: #f43f5e;
+      --text-primary: #f5ede0;
+      --text-secondary: #d1cbbe;
+      --text-muted: #8e8880;
+      --console-bg: #070709;
+      --input-bg: #0d0d10;
+      --focus-ring: rgba(194, 94, 26, 0.45);
+      --scrollbar-thumb: #27272a;
+      --scrollbar-thumb-hover: #3f3f46;
+      --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    html.light {
+      --bg-canvas: #fcfbf9;
+      --bg-surface: #ffffff;
+      --bg-surface-elevated: #f5f5f4;
+      --bg-surface-hover: #eae9e6;
+      --border-subtle: rgba(0, 0, 0, 0.08);
+      --border-medium: rgba(194, 94, 26, 0.22);
+      --primary: #c25e1a;
+      --primary-hover: #a34914;
+      --accent-gold: #b45309;
+      --accent-amber: #92400e;
+      --accent-emerald: #059669;
+      --accent-rose: #e11d48;
+      --text-primary: #1c1917;
+      --text-secondary: #44403c;
+      --text-muted: #78716c;
+      --console-bg: #070709; /* Monospace console maintains obsidian background for crisp contrast */
+      --input-bg: #f5f5f4;
+      --focus-ring: rgba(194, 94, 26, 0.35);
+      --scrollbar-thumb: #d6d3d1;
+      --scrollbar-thumb-hover: #a8a29e;
+      --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+    }
+
+    /* Base Reset */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      user-select: none;
+      -webkit-user-select: none;
+      letter-spacing: -0.01em;
+    }
+
+    /* Tabular Numerals for Metrics & URLs */
+    .tabular-nums, .font-mono, code, pre {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+      font-feature-settings: 'tnum' 1, 'zero' 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Text Selection */
+    ::selection {
+      background: rgba(194, 94, 26, 0.35);
+      color: var(--text-primary);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--scrollbar-thumb-hover);
+    }
+
+    /* Interactive Focus Rings */
+    button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+    }
+
+    /* Buttons micro-tactile feel */
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    /* Frameless Drag Region Support */
+    .pywebview-drag-region {
+      -webkit-app-region: drag;
+    }
+    .no-drag, button, input, select, a, .interactive {
+      -webkit-app-region: no-drag;
+    }
+
+    /* App Frame Container */
+    #appFrame {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-canvas);
+    }
+
+    /* =====================================================================
+       1. CUSTOM FRAMELESS HEADER
+       ===================================================================== */
+    header.app-header {
+      height: 52px;
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      z-index: 50;
+      gap: 12px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: #09090b;
+      border: 1px solid rgba(212, 163, 89, 0.32);
+      padding: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .brand-mark svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .brand-mark img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      display: block;
+      border-radius: 6px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .brand-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .badge-pro {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(194, 94, 26, 0.16);
+      color: var(--accent-gold);
+      border: 1px solid rgba(212, 163, 89, 0.35);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .badge-studio {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--bg-surface-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .update-pill {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg-surface-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+    }
+    .update-pill:hover {
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+    .update-pill.has-update {
+      background: rgba(194, 94, 26, 0.16);
+      color: var(--accent-gold);
+      border-color: rgba(212, 163, 89, 0.45);
+    }
+    .update-pill.has-update:hover {
+      background: rgba(194, 94, 26, 0.26);
+    }
+    .update-pill.is-downloading {
+      cursor: wait;
+      color: var(--accent-gold);
+      border-color: rgba(212, 163, 89, 0.45);
+    }
+    .update-pill-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: rgba(212, 163, 89, 0.2);
+      pointer-events: none;
+      transition: width 0.2s ease;
+    }
+    .update-pill-content {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    @keyframes spin360 {
+      to { transform: rotate(360deg); }
+    }
+    .spin-icon {
+      animation: spin360 1s linear infinite;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      white-space: nowrap;
+      transition: background-color 0.2s, border-color 0.2s;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #71717a;
+      transition: background-color 0.3s;
+    }
+    .status-pill.status-running {
+      border-color: rgba(16, 185, 129, 0.28);
+      background: rgba(16, 185, 129, 0.08);
+      color: var(--accent-emerald);
+    }
+    .status-pill.status-running .status-dot {
+      background: var(--accent-emerald);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+      animation: pulseDot 2.2s infinite ease-in-out;
+    }
+    .status-pill.status-starting {
+      border-color: rgba(212, 163, 89, 0.35);
+      background: rgba(212, 163, 89, 0.1);
+      color: var(--accent-gold);
+    }
+    .status-pill.status-starting .status-dot {
+      background: var(--accent-gold);
+      animation: pulseDot 1.2s infinite ease-in-out;
+    }
+    .status-pill.status-stopped {
+      border-color: var(--border-subtle);
+      color: var(--text-muted);
+    }
+    .status-pill.status-stopped .status-dot {
+      background: #71717a;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.75; }
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Language Dropdown Trigger */
+    .dropdown-container {
+      position: relative;
+    }
+    .lang-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .lang-btn:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+    .flag-icon {
+      width: 17px;
+      height: 12px;
+      border-radius: 2px;
+      object-fit: cover;
+      display: inline-block;
+      flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+    .lang-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 0;
+      width: 180px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 4px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .lang-menu.show {
+      display: flex;
+    }
+    .lang-menu-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: left;
+    }
+    .lang-menu-item:hover, .lang-menu-item.active {
+      background: var(--bg-surface-elevated);
+      color: var(--accent-gold);
+    }
+
+    /* Icon Action Buttons */
+    .btn-icon {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+    .btn-icon:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+    .btn-icon-window {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+    }
+    .btn-icon-window:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+    .btn-icon-window.close:hover {
+      background: #e11d48;
+      color: #ffffff;
+    }
+
+    /* =====================================================================
+       2. MAIN SCROLLABLE BENTO WORKSPACE
+       ===================================================================== */
+    main.main-viewport {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 16px 18px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 760px) {
+      .bento-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .bento-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Cards - Layer 2 */
+    .bento-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--card-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Hero Action Button */
+    .btn-hero {
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 11px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 14px rgba(194, 94, 26, 0.35);
+      letter-spacing: -0.01em;
+    }
+    .btn-hero:hover {
+      background: var(--primary-hover);
+      box-shadow: 0 6px 18px rgba(194, 94, 26, 0.45);
+    }
+    .btn-hero-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Connectivity URL Tiles - Layer 3 */
+    .url-tiles-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .url-tile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      transition: background-color 0.15s, border-color 0.15s;
+      cursor: pointer;
+    }
+    .url-tile:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border-medium);
+    }
+    .url-tile-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .url-tile-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .url-tile-address {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .url-tile-action {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--accent-gold);
+      font-size: 11px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* Public Link Card Styling */
+    .public-link-box {
+      display: flex;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      min-height: 40px;
+    }
+    .public-url-text {
+      flex: 1;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--accent-gold);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .public-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn-secondary {
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .btn-secondary:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-medium);
+    }
+
+    /* Server Power Row */
+    .power-actions-row {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 8px;
+    }
+    .btn-power-toggle {
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background-color 0.2s;
+    }
+    .btn-power-toggle.is-running {
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      color: var(--accent-rose);
+    }
+    .btn-power-toggle.is-running:hover {
+      background: rgba(244, 63, 94, 0.22);
+    }
+    .btn-power-toggle.is-stopped {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--accent-emerald);
+    }
+    .btn-power-toggle.is-stopped:hover {
+      background: rgba(16, 185, 129, 0.22);
+    }
+
+    /* Storage Card Details */
+    .storage-root-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .storage-root-path {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .storage-metrics {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .storage-val-primary {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .storage-val-secondary {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: var(--bg-surface-elevated);
+      border-radius: 9999px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.3s;
+    }
+    .progress-fill.danger {
+      background: var(--accent-rose) !important;
+    }
+
+    /* Modern Toggle Switch Row */
+    .switches-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      gap: 12px;
+      cursor: pointer;
+    }
+    .switch-row:hover {
+      background: var(--bg-surface-hover);
+    }
+    .switch-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .switch-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .switch-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Modern Pill Toggle Switch Control */
+    .toggle-control {
+      width: 38px;
+      height: 22px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      position: relative;
+      flex-shrink: 0;
+      transition: background-color 0.2s ease;
+    }
+    html.light .toggle-control {
+      background: rgba(0, 0, 0, 0.16);
+    }
+    .toggle-knob {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+    .switch-row.active .toggle-control {
+      background: var(--primary);
+    }
+    .switch-row.active .toggle-knob {
+      transform: translateX(16px);
+    }
+
+    /* Quick System Utilities Buttons */
+    .system-utils-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+    }
+    .btn-util {
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      white-space: normal;
+      word-break: break-word;
+      line-height: 1.25;
+      min-height: 40px;
+    }
+    .btn-util:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-medium);
+    }
+
+    /* =====================================================================
+       3. COLLAPSIBLE REAL-TIME TELEMETRY DRAWER (PINNED TO BOTTOM)
+       ===================================================================== */
+    aside.telemetry-drawer {
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .drawer-bar {
+      height: 38px;
+      min-height: 38px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .drawer-bar:hover {
+      background: var(--bg-surface-hover);
+    }
+
+    .drawer-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .live-indicator {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+      flex-shrink: 0;
+    }
+    .drawer-heading {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .drawer-preview {
+      font-size: 11px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .drawer-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-drawer-action {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-drawer-action:hover {
+      background: var(--bg-surface-elevated);
+      color: var(--text-primary);
+    }
+
+    .drawer-content {
+      height: 0;
+      overflow: hidden;
+      transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+    }
+    .telemetry-drawer.expanded .drawer-content {
+      height: 180px;
+    }
+
+    .console-terminal {
+      flex: 1;
+      background: var(--console-bg);
+      border-top: 1px solid var(--border-subtle);
+      padding: 10px 14px;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.55;
+      color: #d4d4d8;
+    }
+    .console-line {
+      word-break: break-all;
+      white-space: pre-wrap;
+    }
+    .console-time {
+      color: var(--accent-gold);
+      margin-right: 6px;
+    }
+
+    /* =====================================================================
+       4. SETTINGS & FIRST-RUN SETUP MODAL OVERLAY
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      animation: fadeIn 0.15s ease-out;
+    }
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-window {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+      animation: modalSlideUp 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    @keyframes modalSlideUp {
+      from { transform: translateY(12px) scale(0.98); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .modal-header {
+      padding: 14px 20px;
+      background: var(--bg-surface-elevated);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-header-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .modal-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .modal-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Modal Form Cards & Groups */
+    .form-group-card {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .form-group-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .form-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .form-input {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-family: inherit;
+    }
+    .form-input:focus {
+      border-color: var(--primary);
+    }
+
+    /* Mode Radio Cards */
+    .mode-radios-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mode-radio-tile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+    .mode-radio-tile:hover {
+      background: var(--bg-surface-hover);
+    }
+    .mode-radio-tile.selected {
+      border-color: var(--primary);
+      background: rgba(194, 94, 26, 0.08);
+    }
+    .radio-circle {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      border: 2px solid var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .mode-radio-tile.selected .radio-circle {
+      border-color: var(--primary);
+    }
+    .radio-circle-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--primary);
+      display: none;
+    }
+    .mode-radio-tile.selected .radio-circle-dot {
+      display: block;
+    }
+    .mode-tile-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .mode-details-box {
+      margin-top: 4px;
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* License Pro Section */
+    .license-card {
+      background: rgba(212, 163, 89, 0.06);
+      border: 1px solid rgba(212, 163, 89, 0.25);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-footer {
+      padding: 12px 20px;
+      background: var(--bg-surface-elevated);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .btn-modal-cancel {
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .btn-modal-cancel:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-hover);
+    }
+    .btn-modal-save {
+      padding: 8px 18px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(194, 94, 26, 0.3);
+    }
+    .btn-modal-save:hover {
+      background: var(--primary-hover);
+    }
+
+    /* =====================================================================
+       5. FLOATING TOAST NOTIFICATIONS
+       ===================================================================== */
+    #toastContainer {
+      position: fixed;
+      bottom: 48px;
+      right: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 300;
+      pointer-events: none;
+    }
+    .toast-pill {
+      pointer-events: auto;
+      padding: 9px 14px;
+      border-radius: 9px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      animation: toastIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .toast-pill.success {
+      border-color: rgba(16, 185, 129, 0.4);
+      color: var(--accent-emerald);
+    }
+    .toast-pill.error {
+      border-color: rgba(244, 63, 94, 0.4);
+      color: var(--accent-rose);
+    }
+    .toast-pill.info {
+      border-color: rgba(212, 163, 89, 0.4);
+      color: var(--accent-gold);
+    }
+
+    @keyframes toastIn {
+      from { transform: translateY(8px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div id="appFrame">
+    <!-- ===============================================================
+         HEADER: FRAMELESS TITLEBAR + LIVE STATUS + CONTROLS
+         =============================================================== -->
+    <header class="app-header pywebview-drag-region">
+      <div class="header-left">
+        <!-- Solar / Lunar Eclipse Brand Logo -->
+        <div class="brand-mark no-drag" title="Eclipse Media Server">
+          <img id="ccBrandLogo" src="../static/icons/eclipse_logo.png" alt="Eclipse Media Server" style="width: 28px; height: 28px; object-fit: contain; display: block;" />
+        </div>
+
+        <span class="brand-name">Eclipse Media Server</span>
+        <span id="badgePro" class="badge-studio" title="Bản quyền Eclipse">STUDIO</span>
+
+        <!-- Live Server Status Pill -->
+        <div id="statusPill" class="status-pill status-starting" title="Trạng thái máy chủ">
+          <span class="status-dot"></span>
+          <span id="statusPillText">● ĐANG KHỞI ĐỘNG...</span>
+        </div>
+      </div>
+
+      <div class="header-right no-drag">
+        <!-- Version & One-Click Auto-Updater Pill -->
+        <button id="updatePillBtn" class="update-pill tabular-nums" onclick="onUpdatePillClick()" title="Kiểm tra cập nhật phiên bản mới">
+          <span id="updatePillFill" class="update-pill-fill"></span>
+          <span class="update-pill-content">
+            <svg id="updatePillIcon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span id="updatePillText">v1.0.0</span>
+          </span>
+        </button>
+
+        <!-- 8-Language Dropdown with Vector SVG Flags -->
+        <div class="dropdown-container">
+          <button id="langSelectBtn" class="lang-btn" onclick="toggleLangMenu()" title="Ngôn ngữ giao diện">
+            <span id="currentFlagSlot"></span>
+            <span id="currentLangLabel">VI</span>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="langMenu" class="lang-menu">
+            <!-- Rendered by JS with 8 sharp SVG vector flags -->
+          </div>
+        </div>
+
+        <!-- Light/Dark Mode Switch -->
+        <button id="themeToggleBtn" class="btn-icon" onclick="toggleTheme()" title="Đổi chế độ Sáng/Tối">
+          <svg id="themeIconSun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" style="display:none;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+
+        <!-- Settings Button -->
+        <button id="settingsBtn" class="btn-icon" onclick="openSettingsModal(false)" title="Cài đặt hệ thống">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+
+        <!-- Minimize Window -->
+        <button class="btn-icon-window" onclick="minimizeWindow()" title="Thu nhỏ">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M5 12h14"/></svg>
+        </button>
+
+        <!-- Hide to System Tray (Cross) -->
+        <button class="btn-icon-window close" onclick="hideToTray()" title="Ẩn xuống khay hệ thống">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===============================================================
+         MAIN BENTO DASHBOARD (2 EQUAL COLUMNS)
+         =============================================================== -->
+    <main class="main-viewport">
+      <div class="bento-grid">
+        <!-- =================== LEFT COLUMN =================== -->
+        <div class="bento-col">
+          <!-- Server Control & Hero Card -->
+          <div class="bento-card">
+            <div class="card-header">
+              <span class="card-title">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
+                <span data-i18n="hero_card_title">Điều khiển & Kết nối</span>
+              </span>
+            </div>
+
+            <!-- Hero Action: Open Web UI -->
+            <button class="btn-hero" onclick="openLocalWeb()" title="Mở trang Web quản lý tệp">
+              <span class="btn-hero-left">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+                <span data-i18n="cc_btn_open_local">Mở Web Quản trị (PC/LAN)</span>
+              </span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+
+            <!-- Local & LAN URLs Tiles (Click to copy) -->
+            <div class="url-tiles-group">
+              <div class="url-tile" onclick="copyText(state.local_url)" title="Click để chép URL">
+                <div class="url-tile-meta">
+                  <span class="url-tile-label" data-i18n="lbl_local_net">Mạng cục bộ (Local)</span>
+                  <span id="localUrlText" class="url-tile-address tabular-nums">http://127.0.0.1:8000</span>
+                </div>
+                <span class="url-tile-action">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <span data-i18n="btn_copy">Copy</span>
+                </span>
+              </div>
+
+              <div class="url-tile" onclick="copyText(state.lan_url)" title="Click để chép URL LAN cho điện thoại">
+                <div class="url-tile-meta">
+                  <span class="url-tile-label" data-i18n="lbl_lan_net">Mạng nội bộ (Wi-Fi / LAN)</span>
+                  <span id="lanUrlText" class="url-tile-address tabular-nums">http://192.168.1.15:8000</span>
+                </div>
+                <span class="url-tile-action">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <span data-i18n="btn_copy">Copy</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Public Internet Link Card -->
+          <div class="bento-card">
+            <div class="card-header">
+              <span class="card-title">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                <span data-i18n="lbl_public_link">Link Public / Internet</span>
+              </span>
+            </div>
+
+            <div class="public-link-box">
+              <span id="publicUrlText" class="public-url-text tabular-nums" data-i18n="status_no_public">Đang kết nối Cloudflare...</span>
+            </div>
+
+            <div class="public-actions-row">
+              <button class="btn-secondary" onclick="openPublicWeb()">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <span data-i18n="cc_btn_open_public">Mở Link Public</span>
+              </button>
+              <button class="btn-secondary" onclick="copyPublicUrl()">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <span data-i18n="cc_btn_copy_public">Copy Link Public</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Server Power Management Row -->
+          <div class="power-actions-row">
+            <button id="serverPowerBtn" class="btn-power-toggle is-running" onclick="toggleServerPower()">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" x2="12" y1="2" y2="12"/></svg>
+              <span id="serverPowerBtnText" data-i18n="cc_btn_stop">Tắt Server Ngay</span>
+            </button>
+
+            <button class="btn-secondary" onclick="restartServer()" title="Khởi động lại toàn bộ dịch vụ">
+              <svg id="restartSpinner" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+              <span data-i18n="cc_btn_restart">Khởi động lại</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- =================== RIGHT COLUMN =================== -->
+        <div class="bento-col">
+          <!-- Host Storage & Disk Capacity Card -->
+          <div class="bento-card">
+            <div class="card-header">
+              <span class="card-title">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/></svg>
+                <span data-i18n="lbl_storage_capacity">Dung lượng Lưu trữ</span>
+              </span>
+            </div>
+
+            <!-- Host Folder Row -->
+            <div class="storage-root-row" title="Thư mục dữ liệu đang lưu">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 8 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              <span id="storageRootPath" class="storage-root-path tabular-nums">D:\EclipseMedia\Storage</span>
+            </div>
+
+            <!-- Disk Gauge -->
+            <div class="storage-metrics">
+              <span id="diskUsedTotal" class="storage-val-primary tabular-nums">0 GB / 0 GB</span>
+              <span id="diskFreePct" class="storage-val-secondary tabular-nums">0 GB trống (0%)</span>
+            </div>
+
+            <div class="progress-track">
+              <div id="diskProgressFill" class="progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- Safety & Automation Switches Card -->
+          <div class="bento-card">
+            <div class="card-header">
+              <span class="card-title">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+                <span data-i18n="lbl_security_switches">An toàn & Tự động</span>
+              </span>
+            </div>
+
+            <div class="switches-group">
+              <!-- Safe Mode Switch -->
+              <div id="switchSafeMode" class="switch-row" onclick="toggleSafeMode()">
+                <div class="switch-info">
+                  <span class="switch-title" data-i18n="lbl_safemode_title">Chế độ Chỉ đọc (Safe Mode)</span>
+                  <span class="switch-desc" data-i18n="lbl_safemode_desc">Khóa mọi thao tác xóa / ghi vào ổ đĩa gốc</span>
+                </div>
+                <div class="toggle-control">
+                  <div class="toggle-knob"></div>
+                </div>
+              </div>
+
+              <!-- Windows Autostart Switch -->
+              <div id="switchAutostart" class="switch-row" onclick="toggleAutostart()">
+                <div class="switch-info">
+                  <span class="switch-title" data-i18n="cc_chk_autostart">Tự động chạy cùng Windows</span>
+                  <span class="switch-desc" data-i18n="lbl_autostart_desc">Khởi động ngầm khi bật máy tính</span>
+                </div>
+                <div class="toggle-control">
+                  <div class="toggle-knob"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- System Quick Utilities (3 Auto-wrap Buttons) -->
+          <div class="system-utils-grid">
+            <button class="btn-util" onclick="openDataFolder()">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 8 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              <span data-i18n="cc_btn_open_folder">Mở Thư mục Dữ liệu</span>
+            </button>
+
+            <button class="btn-util" onclick="openLanFirewall()">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span data-i18n="cc_btn_firewall">Mở khóa LAN (Firewall)</span>
+            </button>
+
+            <button class="btn-util" onclick="createDesktopShortcut()">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="12" x2="12" y1="17" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+              <span data-i18n="cc_btn_shortcut">Tạo Shortcut Desktop</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ===============================================================
+         DRAWER: COLLAPSIBLE REAL-TIME TELEMETRY LOGS (BOTTOM PINNED)
+         =============================================================== -->
+    <aside id="telemetryDrawer" class="telemetry-drawer">
+      <div class="drawer-bar" onclick="toggleDrawer()">
+        <div class="drawer-bar-left">
+          <span class="live-indicator"></span>
+          <span class="drawer-heading" data-i18n="cc_logs_label">Nhật ký Hoạt động</span>
+          <span id="drawerLogPreview" class="drawer-preview tabular-nums">Đang kết nối luồng sự kiện...</span>
+        </div>
+
+        <div class="drawer-bar-right no-drag">
+          <button class="btn-drawer-action" onclick="event.stopPropagation(); clearLogs();" title="Xóa toàn bộ log hiện tại">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            <span data-i18n="btn_clear_logs">Xóa</span>
+          </button>
+
+          <button id="drawerToggleBtn" class="btn-drawer-action" onclick="event.stopPropagation(); toggleDrawer();">
+            <svg id="drawerChevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"/></svg>
+            <span id="drawerToggleLabel" data-i18n="cc_drawer_expand">Mở rộng</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="drawer-content">
+        <div id="consoleTerminal" class="console-terminal">
+          <!-- Live log lines appended here -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===============================================================
+         SETTINGS & FIRST-RUN SETUP WIZARD MODAL OVERLAY
+         =============================================================== -->
+    <div id="settingsBackdrop" class="modal-backdrop">
+      <div class="modal-window">
+        <div class="modal-header">
+          <div class="modal-header-meta">
+            <h3 id="modalTitle" class="modal-title" data-i18n="wiz_title_edit">Cài đặt Hệ thống & Ngôn ngữ</h3>
+            <p id="modalDesc" class="modal-desc" data-i18n="wiz_hdr_desc">Mọi thông số được lưu an toàn vào file .env cục bộ.</p>
+          </div>
+          <button id="modalCloseBtn" class="btn-icon-window close" onclick="closeSettingsModal()" title="Đóng">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <!-- 0. Language & Theme Bar -->
+          <div class="form-group-card">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div>
+                <span class="form-group-title" data-i18n="wiz_lang_label">Ngôn ngữ hiển thị</span>
+                <select id="modalLangSelect" class="form-input" style="margin-top: 6px;" onchange="onModalLangChange(this.value)">
+                  <option value="vi">🇻🇳 Tiếng Việt (VI)</option>
+                  <option value="en">🇺🇸 English (EN)</option>
+                  <option value="ja">🇯🇵 日本語 (JA)</option>
+                  <option value="ko">🇰🇷 한국어 (KO)</option>
+                  <option value="zh">🇨🇳 中文 (ZH)</option>
+                  <option value="ru">🇷🇺 Русский (RU)</option>
+                  <option value="es">🇪🇸 Español (ES)</option>
+                  <option value="fr">🇫🇷 Français (FR)</option>
+                </select>
+              </div>
+
+              <div>
+                <span class="form-group-title" data-i18n="lbl_theme_mode">Chế độ giao diện</span>
+                <select id="modalThemeSelect" class="form-input" style="margin-top: 6px;" onchange="onModalThemeChange(this.value)">
+                  <option value="dark" data-i18n="theme_dark">Tối (Dark Obsidian)</option>
+                  <option value="light" data-i18n="theme_light">Sáng (Solar Cream)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1. Storage Folder & Admin Password -->
+          <div class="form-group-card">
+            <span class="form-group-title" data-i18n="wiz_dir_label">1. Thư mục chứa Ảnh / Video / Nhạc trên máy:</span>
+            <div class="form-input-row">
+              <input id="modalRootInput" type="text" class="form-input tabular-nums" placeholder="D:\Photos..." />
+              <button class="btn-secondary" onclick="browseFolderDialog()" style="flex-shrink: 0;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 8 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                <span data-i18n="wiz_btn_browse">Chọn thư mục...</span>
+              </button>
+            </div>
+
+            <span class="form-group-title" style="margin-top: 6px;" data-i18n="wiz_pwd_label">2. Mật khẩu Quản trị viên (Admin Password):</span>
+            <div class="form-input-row">
+              <input id="modalPwdInput" type="password" class="form-input" placeholder="Tối thiểu 4 ký tự..." />
+              <button class="btn-icon" onclick="togglePasswordVisibility('modalPwdInput')" title="Ẩn/Hiện mật khẩu">
+                <svg id="pwdEyeIcon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Internet Connectivity & Tunnel Options -->
+          <div class="form-group-card">
+            <span class="form-group-title" data-i18n="wiz_mode_label">3. Phương thức kết nối & Chia sẻ Link qua Internet:</span>
+            
+            <div class="mode-radios-grid">
+              <!-- Mode 1: Cloudflare -->
+              <div id="modeCard_cloudflare" class="mode-radio-tile selected" onclick="selectTunnelMode('cloudflare')">
+                <div class="radio-circle"><span class="radio-circle-dot"></span></div>
+                <span class="mode-tile-label" data-i18n="wiz_mode_cf">Cloudflare Quick Tunnel (Khuyên dùng: Miễn phí 100%, không cần tài khoản)</span>
+              </div>
+
+              <!-- Mode 2: Custom Domain -->
+              <div id="modeCard_custom" class="mode-radio-tile" onclick="selectTunnelMode('custom')">
+                <div class="radio-circle"><span class="radio-circle-dot"></span></div>
+                <span class="mode-tile-label" data-i18n="wiz_mode_custom">Tên miền riêng / DDNS (Custom Domain, DuckDNS, Cloudflare Domain riêng, Mở Port)</span>
+              </div>
+
+              <div id="customDetailsBox" class="mode-details-box" style="display: none;">
+                <span style="font-size: 11.5px; color: var(--text-muted);" data-i18n="wiz_custom_dom_label">Nhập Tên miền riêng / DDNS:</span>
+                <input id="modalCustomDomainInput" type="text" class="form-input tabular-nums" placeholder="https://media.domain.com" />
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--accent-gold); cursor: pointer; margin-top: 4px;">
+                  <input id="modalAnonShareChk" type="checkbox" checked />
+                  <span data-i18n="wiz_anon_share_chk">Tự động bật kênh Cloudflare Ẩn danh cho Link Share (Bảo vệ tên miền chính)</span>
+                </label>
+              </div>
+
+              <!-- Mode 3: Ngrok -->
+              <div id="modeCard_ngrok" class="mode-radio-tile" onclick="selectTunnelMode('ngrok')">
+                <div class="radio-circle"><span class="radio-circle-dot"></span></div>
+                <span class="mode-tile-label" data-i18n="wiz_mode_ngrok">Ngrok Tunnel (Dành cho người dùng có tài khoản Ngrok riêng)</span>
+              </div>
+
+              <div id="ngrokDetailsBox" class="mode-details-box" style="display: none;">
+                <span style="font-size: 11.5px; color: var(--text-muted);" data-i18n="wiz_ngrok_token_label">Ngrok Authtoken:</span>
+                <input id="modalNgrokTokenInput" type="text" class="form-input tabular-nums" placeholder="Ngrok Authtoken..." />
+                <span style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;" data-i18n="wiz_ngrok_dom_label">Tên miền Ngrok cố định (để trống nếu dùng ngẫu nhiên):</span>
+                <input id="modalNgrokDomainInput" type="text" class="form-input tabular-nums" placeholder="my-server.ngrok-free.app" />
+              </div>
+
+              <!-- Mode 4: LAN only -->
+              <div id="modeCard_lan" class="mode-radio-tile" onclick="selectTunnelMode('lan')">
+                <div class="radio-circle"><span class="radio-circle-dot"></span></div>
+                <span class="mode-tile-label" data-i18n="wiz_mode_lan">Chỉ dùng mạng LAN trong nhà / Tailscale VPN (Tốc độ cao nhất)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. System & Pro License Section -->
+          <div class="license-card">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span class="form-group-title" style="color: var(--accent-gold);">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>
+                <span data-i18n="lbl_license_pro">Bản quyền Eclipse Pro (Lifetime)</span>
+              </span>
+              <button class="btn-secondary" onclick="copyHwid()" style="padding: 4px 8px; font-size: 11px;">
+                <span data-i18n="btn_copy_hwid">Copy Mã máy (HWID)</span>
+              </button>
+            </div>
+
+            <div id="proActiveNotice" style="display: none; font-size: 12px; color: var(--accent-emerald);">
+              👑 <strong data-i18n="lbl_pro_active">Đã kích hoạt vĩnh viễn (Lifetime Active)</strong> — Toàn quyền sử dụng Radar IP, Dual Domain & không giới hạn thiết bị.
+            </div>
+
+            <div id="proActivationForm" style="display: flex; flex-direction: column; gap: 8px;">
+              <div style="display: flex; gap: 8px;">
+                <input id="licenseKeyInput" type="text" class="form-input tabular-nums" placeholder="Nhập License Key Pro..." />
+                <button class="btn-secondary" onclick="activateLicense()" style="background: var(--primary); color: #fff; border: none;">
+                  <span data-i18n="btn_activate">Kích hoạt</span>
+                </button>
+              </div>
+              <span id="hwidDisplay" style="font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">HWID: ECL-0000-0000-0000</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="modalCancelBtn" class="btn-modal-cancel" onclick="closeSettingsModal()" data-i18n="wiz_btn_cancel">Hủy</button>
+          <button id="modalSaveBtn" class="btn-modal-save" onclick="saveSettingsFromModal()" data-i18n="wiz_btn_save">💾 Lưu cấu hình & Khởi động lại</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Toast Notifications -->
+    <div id="toastContainer"></div>
+  </div>
+
+  <!-- ===============================================================
+       LOGIC SCRIPT: 8-LANG DICTIONARY, VECTOR FLAGS, PYWEBVIEW BRIDGE
+       =============================================================== -->
+  <script>
+    /* ===================================================================
+       1. 8-LANGUAGE DICTIONARY (VI, EN, JA, KO, ZH, RU, ES, FR)
+       =================================================================== */
+    const I18N = {
+      vi: {
+        hero_card_title: "Điều khiển & Kết nối",
+        cc_btn_open_local: "Mở Web Quản trị (PC/LAN)",
+        lbl_local_net: "Mạng cục bộ (Local)",
+        lbl_lan_net: "Mạng nội bộ (Wi-Fi / LAN)",
+        btn_copy: "Copy",
+        lbl_public_link: "Link Public / Internet",
+        status_no_public: "Đang kết nối Cloudflare...",
+        cc_btn_open_public: "Mở Link Public",
+        cc_btn_copy_public: "Copy Link Public",
+        cc_btn_stop: "Tắt Server Ngay",
+        cc_btn_start: "Bật Server Ngay",
+        cc_btn_restart: "Khởi động lại",
+        lbl_storage_capacity: "Dung lượng Lưu trữ",
+        lbl_disk_free: "trống",
+        lbl_security_switches: "An toàn & Tự động",
+        lbl_safemode_title: "Chế độ Chỉ đọc (Safe Mode)",
+        lbl_safemode_desc: "Khóa mọi thao tác xóa / ghi vào ổ đĩa gốc",
+        cc_chk_autostart: "Tự động chạy cùng Windows",
+        lbl_autostart_desc: "Khởi động ngầm khi bật máy tính",
+        cc_btn_open_folder: "Mở Thư mục Dữ liệu",
+        cc_btn_firewall: "Mở khóa LAN (Firewall)",
+        cc_btn_shortcut: "Tạo Shortcut Desktop",
+        cc_logs_label: "Nhật ký Hoạt động",
+        btn_clear_logs: "Xóa",
+        cc_drawer_expand: "Mở rộng",
+        cc_drawer_collapse: "Thu gọn",
+        wiz_title_edit: "Cài đặt Hệ thống & Ngôn ngữ",
+        wiz_title_first: "Thiết lập EclipseDrive lần đầu",
+        wiz_hdr_desc: "Mọi thông số được lưu an toàn vào file .env cục bộ.",
+        wiz_lang_label: "Ngôn ngữ hiển thị",
+        lbl_theme_mode: "Chế độ giao diện",
+        theme_dark: "Tối (Dark Obsidian)",
+        theme_light: "Sáng (Solar Cream)",
+        wiz_dir_label: "1. Thư mục chứa Ảnh / Video / Nhạc trên máy:",
+        wiz_btn_browse: "Chọn thư mục...",
+        wiz_pwd_label: "2. Mật khẩu Quản trị viên (Admin Password):",
+        wiz_mode_label: "3. Phương thức kết nối & Chia sẻ Link qua Internet:",
+        wiz_mode_cf: "Cloudflare Quick Tunnel (Khuyên dùng: Miễn phí 100%, không cần tài khoản)",
+        wiz_mode_custom: "Tên miền riêng / DDNS (Custom Domain, DuckDNS, Mở Port)",
+        wiz_mode_ngrok: "Ngrok Tunnel (Dành cho tài khoản Ngrok riêng)",
+        wiz_mode_lan: "Chỉ dùng mạng LAN trong nhà / Tailscale VPN (Tốc độ cao nhất)",
+        wiz_custom_dom_label: "Nhập Tên miền riêng / DDNS (VD: https://media.domain.com):",
+        wiz_anon_share_chk: "Tự động bật kênh Cloudflare Ẩn danh cho Link Share (Bảo vệ tên miền chính)",
+        wiz_ngrok_token_label: "Ngrok Authtoken:",
+        wiz_ngrok_dom_label: "Tên miền Ngrok cố định (để trống nếu dùng ngẫu nhiên):",
+        lbl_license_pro: "Bản quyền Eclipse Pro (Lifetime)",
+        btn_copy_hwid: "Copy Mã máy (HWID)",
+        lbl_pro_active: "Đã kích hoạt vĩnh viễn (Lifetime Active)",
+        btn_activate: "Kích hoạt",
+        wiz_btn_cancel: "Hủy",
+        wiz_btn_save: "💾 Lưu cấu hình & Khởi động lại",
+        wiz_btn_save_first: "💾 Lưu cấu hình & Khởi động ngay",
+        toast_copied: "Đã sao chép vào bộ nhớ tạm!",
+        toast_saved: "Đã lưu cấu hình thành công!",
+        toast_error: "Có lỗi xảy ra: "
+      },
+      en: {
+        hero_card_title: "Control & Connectivity",
+        cc_btn_open_local: "Open Admin Web (PC/LAN)",
+        lbl_local_net: "Local Host",
+        lbl_lan_net: "Local Area Network (Wi-Fi / LAN)",
+        btn_copy: "Copy",
+        lbl_public_link: "Public Link / Internet",
+        status_no_public: "Connecting to Cloudflare...",
+        cc_btn_open_public: "Open Public Link",
+        cc_btn_copy_public: "Copy Public Link",
+        cc_btn_stop: "Stop Server Now",
+        cc_btn_start: "Start Server Now",
+        cc_btn_restart: "Restart",
+        lbl_storage_capacity: "Host Storage Capacity",
+        lbl_disk_free: "free",
+        lbl_security_switches: "Safety & Automation",
+        lbl_safemode_title: "Read-Only Mode (Safe Mode)",
+        lbl_safemode_desc: "Prevents any delete or write operations to storage",
+        cc_chk_autostart: "Run on Windows Startup",
+        lbl_autostart_desc: "Starts quietly in background with Windows",
+        cc_btn_open_folder: "Open Data Folder",
+        cc_btn_firewall: "Unlock LAN (Firewall)",
+        cc_btn_shortcut: "Create Desktop Shortcut",
+        cc_logs_label: "System Activity Logs",
+        btn_clear_logs: "Clear",
+        cc_drawer_expand: "Expand",
+        cc_drawer_collapse: "Collapse",
+        wiz_title_edit: "System & Language Settings",
+        wiz_title_first: "Welcome to EclipseDrive — First-Time Setup",
+        wiz_hdr_desc: "All settings are stored securely in your local .env file.",
+        wiz_lang_label: "Display Language",
+        lbl_theme_mode: "Interface Theme",
+        theme_dark: "Dark (Dark Obsidian)",
+        theme_light: "Light (Solar Cream)",
+        wiz_dir_label: "1. Media Storage Folder (Photos / Videos / Music):",
+        wiz_btn_browse: "Browse...",
+        wiz_pwd_label: "2. Administrator Password:",
+        wiz_mode_label: "3. Internet Connectivity & Tunnel Mode:",
+        wiz_mode_cf: "Cloudflare Quick Tunnel (Recommended: 100% Free, zero-config)",
+        wiz_mode_custom: "Custom Domain / DDNS (DuckDNS, Named Tunnel, Port Forwarding)",
+        wiz_mode_ngrok: "Ngrok Tunnel (For users with own Ngrok account)",
+        wiz_mode_lan: "Local LAN / Tailscale VPN Only (Fastest local network speed)",
+        wiz_custom_dom_label: "Enter Custom Domain / DDNS (e.g. https://media.domain.com):",
+        wiz_anon_share_chk: "Auto-enable Anonymous Cloudflare Share Tunnel (Protects main domain)",
+        wiz_ngrok_token_label: "Ngrok Authtoken:",
+        wiz_ngrok_dom_label: "Static Ngrok Domain (leave blank for random free URL):",
+        lbl_license_pro: "Eclipse Pro Lifetime License",
+        btn_copy_hwid: "Copy Hardware ID",
+        lbl_pro_active: "Lifetime License Active",
+        btn_activate: "Activate",
+        wiz_btn_cancel: "Cancel",
+        wiz_btn_save: "💾 Save & Restart Server",
+        wiz_btn_save_first: "💾 Save & Start Server",
+        toast_copied: "Copied to clipboard!",
+        toast_saved: "Settings saved successfully!",
+        toast_error: "Error: "
+      },
+      ja: {
+        hero_card_title: "コントロール＆接続",
+        cc_btn_open_local: "管理画面を開く (PC/LAN)",
+        lbl_local_net: "ローカル (Local)",
+        lbl_lan_net: "ホームLAN (Wi-Fi)",
+        btn_copy: "コピー",
+        lbl_public_link: "公開リンク (Public)",
+        status_no_public: "Cloudflareに接続中...",
+        cc_btn_open_public: "公開リンクを開く",
+        cc_btn_copy_public: "公開リンクをコピー",
+        cc_btn_stop: "サーバー停止",
+        cc_btn_start: "サーバー起動",
+        cc_btn_restart: "再起動",
+        lbl_storage_capacity: "ストレージ容量",
+        lbl_disk_free: "空き",
+        lbl_security_switches: "安全保護＆自動化",
+        lbl_safemode_title: "読み取り専用 (Safe Mode)",
+        lbl_safemode_desc: "保存先への書き込み・削除を完全に禁止",
+        cc_chk_autostart: "Windows起動時に自動実行",
+        lbl_autostart_desc: "PC起動時にバックグラウンドで開始",
+        cc_btn_open_folder: "データフォルダを開く",
+        cc_btn_firewall: "LANポート開放 (Firewall)",
+        cc_btn_shortcut: "デスクトップに作成",
+        cc_logs_label: "システム稼働ログ",
+        btn_clear_logs: "消去",
+        cc_drawer_expand: "展開する",
+        cc_drawer_collapse: "折りたたむ",
+        wiz_title_edit: "システム＆言語設定",
+        wiz_title_first: "EclipseDriveへようこそ — 初期設定",
+        wiz_hdr_desc: "すべての設定はローカルの .env ファイルに安全に保存されます。",
+        wiz_lang_label: "表示言語",
+        lbl_theme_mode: "テーマモード",
+        theme_dark: "ダーク (Obsidian)",
+        theme_light: "ライト (Solar Cream)",
+        wiz_dir_label: "1. 写真・動画・音楽の保存先フォルダ:",
+        wiz_btn_browse: "フォルダ選択...",
+        wiz_pwd_label: "2. 管理者パスワード:",
+        wiz_mode_label: "3. インターネット接続＆共有方式:",
+        wiz_mode_cf: "Cloudflare Quick Tunnel (推奨: 100%無料・設定不要)",
+        wiz_mode_custom: "独自ドメイン / DDNS (DuckDNS、ポート開放)",
+        wiz_mode_ngrok: "Ngrok Tunnel (Ngrokアカウントをお持ちの方)",
+        wiz_mode_lan: "ホームLAN / Tailscale VPNのみ (最速ローカル)",
+        wiz_custom_dom_label: "独自ドメイン / DDNSを入力 (例: https://media.domain.com):",
+        wiz_anon_share_chk: "共有リンク用に匿名Cloudflareトンネルを自動併用 (主ドメインを保護)",
+        wiz_ngrok_token_label: "Ngrok Authtoken:",
+        wiz_ngrok_dom_label: "Ngrok 固定ドメイン (空欄でランダムURL):",
+        lbl_license_pro: "Eclipse Pro 永久ライセンス",
+        btn_copy_hwid: "マシンIDをコピー",
+        lbl_pro_active: "永久ライセンス有効",
+        btn_activate: "アクティベート",
+        wiz_btn_cancel: "キャンセル",
+        wiz_btn_save: "💾 保存して再起動",
+        wiz_btn_save_first: "💾 保存して起動",
+        toast_copied: "クリップボードにコピーしました！",
+        toast_saved: "設定を保存しました！",
+        toast_error: "エラー: "
+      },
+      ko: {
+        hero_card_title: "제어 및 연결",
+        cc_btn_open_local: "관리자 웹 열기 (PC/LAN)",
+        lbl_local_net: "로컬 네트워크 (Local)",
+        lbl_lan_net: "내부 네트워크 (Wi-Fi / LAN)",
+        btn_copy: "복사",
+        lbl_public_link: "공개 링크 / 인터넷",
+        status_no_public: "Cloudflare 연결 중...",
+        cc_btn_open_public: "공개 링크 열기",
+        cc_btn_copy_public: "공개 링크 복사",
+        cc_btn_stop: "서버 즉시 중지",
+        cc_btn_start: "서버 즉시 시작",
+        cc_btn_restart: "재시작",
+        lbl_storage_capacity: "저장소 용량",
+        lbl_disk_free: "여유",
+        lbl_security_switches: "보안 및 자동화",
+        lbl_safemode_title: "읽기 전용 모드 (Safe Mode)",
+        lbl_safemode_desc: "원본 드라이브의 모든 쓰기 및 삭제 작업 잠금",
+        cc_chk_autostart: "Windows 시작 시 자동 실행",
+        lbl_autostart_desc: "부팅 시 백그라운드 자동 시작",
+        cc_btn_open_folder: "데이터 폴더 열기",
+        cc_btn_firewall: "LAN 방화벽 허용",
+        cc_btn_shortcut: "바탕화면 바로가기",
+        cc_logs_label: "시스템 실시간 로그",
+        btn_clear_logs: "지우기",
+        cc_drawer_expand: "펼치기",
+        cc_drawer_collapse: "접기",
+        wiz_title_edit: "시스템 및 언어 설정",
+        wiz_title_first: "EclipseDrive에 오신 것을 환영합니다 — 초기 설정",
+        wiz_hdr_desc: "모든 설정은 PC의 로컬 .env 파일에 안전하게 저장됩니다.",
+        wiz_lang_label: "인터페이스 언어",
+        lbl_theme_mode: "테마 모드",
+        theme_dark: "다크 (Dark Obsidian)",
+        theme_light: "라이트 (Solar Cream)",
+        wiz_dir_label: "1. 사진 / 비디오 / 음악 저장 폴더:",
+        wiz_btn_browse: "폴더 찾아보기...",
+        wiz_pwd_label: "2. 관리자 비밀번호:",
+        wiz_mode_label: "3. 인터넷 연결 및 외부 공유 방식:",
+        wiz_mode_cf: "Cloudflare Quick Tunnel (추천: 100% 무료, 계정 불필요)",
+        wiz_mode_custom: "개인 도메인 / DDNS (DuckDNS, 포트포워딩)",
+        wiz_mode_ngrok: "Ngrok Tunnel (개인 Ngrok 계정용)",
+        wiz_mode_lan: "내부 LAN / Tailscale VPN 전용 (최고 속도)",
+        wiz_custom_dom_label: "개인 도메인 입력 (예: https://media.domain.com):",
+        wiz_anon_share_chk: "공유 링크용 익명 Cloudflare 터널 자동 활성화",
+        wiz_ngrok_token_label: "Ngrok Authtoken:",
+        wiz_ngrok_dom_label: "Ngrok 고정 도메인 (비워두면 랜덤 URL):",
+        lbl_license_pro: "Eclipse Pro 영구 라이선스",
+        btn_copy_hwid: "컴퓨터 ID 복사",
+        lbl_pro_active: "영구 라이선스 활성화됨",
+        btn_activate: "활성화",
+        wiz_btn_cancel: "취소",
+        wiz_btn_save: "💾 설정 저장 및 재시작",
+        wiz_btn_save_first: "💾 설정 저장 및 시작",
+        toast_copied: "클립보드에 복사되었습니다!",
+        toast_saved: "설정이 저장되었습니다!",
+        toast_error: "오류: "
+      },
+      zh: {
+        hero_card_title: "服务控制与连接",
+        cc_btn_open_local: "打开管理后台 (PC/LAN)",
+        lbl_local_net: "本机地址 (Local)",
+        lbl_lan_net: "局域网 (Wi-Fi / LAN)",
+        btn_copy: "复制",
+        lbl_public_link: "公网链接 / 互联网",
+        status_no_public: "正在连接 Cloudflare...",
+        cc_btn_open_public: "打开公网链接",
+        cc_btn_copy_public: "复制公网链接",
+        cc_btn_stop: "立即停止服务",
+        cc_btn_start: "立即启动服务",
+        cc_btn_restart: "重启服务",
+        lbl_storage_capacity: "存储空间容量",
+        lbl_disk_free: "可用",
+        lbl_security_switches: "安全防护与自启",
+        lbl_safemode_title: "只读保护 (Safe Mode)",
+        lbl_safemode_desc: "锁定存储盘，禁止任何写入或删除操作",
+        cc_chk_autostart: "开机随 Windows 自启",
+        lbl_autostart_desc: "开机静默在后台启动",
+        cc_btn_open_folder: "打开数据目录",
+        cc_btn_firewall: "放行局域网防火墙",
+        cc_btn_shortcut: "创建桌面快捷方式",
+        cc_logs_label: "系统实时运行日志",
+        btn_clear_logs: "清空",
+        cc_drawer_expand: "展开",
+        cc_drawer_collapse: "折叠",
+        wiz_title_edit: "系统与语言设置",
+        wiz_title_first: "欢迎使用 EclipseDrive — 首次配置",
+        wiz_hdr_desc: "所有配置均安全保存在本地 .env 文件中。",
+        wiz_lang_label: "界面语言",
+        lbl_theme_mode: "界面主题",
+        theme_dark: "暗色 (Dark Obsidian)",
+        theme_light: "亮色 (Solar Cream)",
+        wiz_dir_label: "1. 媒体存储文件夹 (照片/视频/音乐):",
+        wiz_btn_browse: "选择目录...",
+        wiz_pwd_label: "2. 管理员密码:",
+        wiz_mode_label: "3. 互联网外网访问与分享隧道方式:",
+        wiz_mode_cf: "Cloudflare Quick Tunnel (强烈推荐：100%免费，免配置)",
+        wiz_mode_custom: "自定义域名 / DDNS (DuckDNS、端口映射)",
+        wiz_mode_ngrok: "Ngrok Tunnel (适用于拥有独立账号的用户)",
+        wiz_mode_lan: "仅限局域网 LAN / Tailscale VPN (内网极速)",
+        wiz_custom_dom_label: "输入自定义域名 (如 https://media.domain.com):",
+        wiz_anon_share_chk: "自动开启匿名分享隧道 (保护主域名不被泄露)",
+        wiz_ngrok_token_label: "Ngrok Authtoken:",
+        wiz_ngrok_dom_label: "Ngrok 固定域名 (留空使用随机域名):",
+        lbl_license_pro: "Eclipse Pro 终身版授权",
+        btn_copy_hwid: "复制硬件识别码",
+        lbl_pro_active: "终身版已永久激活",
+        btn_activate: "激活",
+        wiz_btn_cancel: "取消",
+        wiz_btn_save: "💾 保存配置并重启",
+        wiz_btn_save_first: "💾 保存配置并立即启动",
+        toast_copied: "已复制到剪贴板！",
+        toast_saved: "配置已保存成功！",
+        toast_error: "发生错误: "
+      },
+      ru: {
+        hero_card_title: "Управление и сеть",
+        cc_btn_open_local: "Веб-панель (ПК/LAN)",
+        lbl_local_net: "Локальный хост",
+        lbl_lan_net: "Локальная сеть (Wi-Fi / LAN)",
+        btn_copy: "Копировать",
+        lbl_public_link: "Публичная ссылка / Интернет",
+        status_no_public: "Подключение к Cloudflare...",
+        cc_btn_open_public: "Открыть публ. ссылку",
+        cc_btn_copy_public: "Копировать ссылку",
+        cc_btn_stop: "Остановить сервер",
+        cc_btn_start: "Запустить сервер",
+        cc_btn_restart: "Перезапуск",
+        lbl_storage_capacity: "Объем хранилища",
+        lbl_disk_free: "свободно",
+        lbl_security_switches: "Безопасность и автозапуск",
+        lbl_safemode_title: "Только чтение (Safe Mode)",
+        lbl_safemode_desc: "Блокировка любых операций записи и удаления",
+        cc_chk_autostart: "Автозапуск с Windows",
+        lbl_autostart_desc: "Тихий запуск в фоне при загрузке системы",
+        cc_btn_open_folder: "Папка данных",
+        cc_btn_firewall: "Открыть LAN (Firewall)",
+        cc_btn_shortcut: "Ярлык на Рабочий стол",
+        cc_logs_label: "Журнал активности",
+        btn_clear_logs: "Очистить",
+        cc_drawer_expand: "Развернуть",
+        cc_drawer_collapse: "Свернуть",
+        wiz_title_edit: "Настройки системы и языка",
+        wiz_title_first: "Добро пожаловать в EclipseDrive",
+        wiz_hdr_desc: "Все параметры сохраняются локально в файле .env.",
+        wiz_lang_label: "Язык интерфейса",
+        lbl_theme_mode: "Тема оформления",
+        theme_dark: "Тёмная (Dark Obsidian)",
+        theme_light: "Светлая (Solar Cream)",
+        wiz_dir_label: "1. Папка с медиафайлами:",
+        wiz_btn_browse: "Выбрать папку...",
+        wiz_pwd_label: "2. Пароль администратора:",
+        wiz_mode_label: "3. Режим доступа из Интернета:",
+        wiz_mode_cf: "Cloudflare Quick Tunnel (Рекомендуется: 100% бесплатно)",
+        wiz_mode_custom: "Свой домен / DDNS (DuckDNS, проброс портов)",
+        wiz_mode_ngrok: "Ngrok Tunnel (Для пользователей со своим аккаунтом)",
+        wiz_mode_lan: "Только сеть LAN / VPN (Максимальная скорость)",
+        wiz_custom_dom_label: "Введите домен / DDNS (напр. https://media.domain.com):",
+        wiz_anon_share_chk: "Анонимный туннель Cloudflare для публичных ссылок",
+        wiz_ngrok_token_label: "Ngrok Authtoken:",
+        wiz_ngrok_dom_label: "Постоянный домен Ngrok (пусто = случайный):",
+        lbl_license_pro: "Бессрочная лицензия Pro",
+        btn_copy_hwid: "Копировать код машины",
+        lbl_pro_active: "Бессрочная лицензия активирована",
+        btn_activate: "Активировать",
+        wiz_btn_cancel: "Отмена",
+        wiz_btn_save: "💾 Сохранить и перезапустить",
+        wiz_btn_save_first: "💾 Сохранить и запустить",
+        toast_copied: "Скопировано в буфер обмена!",
+        toast_saved: "Настройки успешно сохранены!",
+        toast_error: "Ошибка: "
+      },
+      es: {
+        hero_card_title: "Control y Conectividad",
+        cc_btn_open_local: "Abrir Web Admin (PC/LAN)",
+        lbl_local_net: "Host Local",
+        lbl_lan_net: "Red Local (Wi-Fi / LAN)",
+        btn_copy: "Copiar",
+        lbl_public_link: "Enlace Público / Internet",
+        status_no_public: "Conectando a Cloudflare...",
+        cc_btn_open_public: "Abrir Enlace Público",
+        cc_btn_copy_public: "Copiar Enlace Público",
+        cc_btn_stop: "Detener Servidor",
+        cc_btn_start: "Iniciar Servidor",
+        cc_btn_restart: "Reiniciar",
+        lbl_storage_capacity: "Capacidad de Almacenamiento",
+        lbl_disk_free: "libre",
+        lbl_security_switches: "Seguridad y Automatización",
+        lbl_safemode_title: "Modo Solo Lectura (Safe Mode)",
+        lbl_safemode_desc: "Bloquea cualquier eliminación o escritura en el disco",
+        cc_chk_autostart: "Iniciar con Windows",
+        lbl_autostart_desc: "Inicia silenciosamente en segundo plano",
+        cc_btn_open_folder: "Abrir Carpeta de Datos",
+        cc_btn_firewall: "Desbloquear LAN (Firewall)",
+        cc_btn_shortcut: "Crear Acceso Directo",
+        cc_logs_label: "Registro de Actividad",
+        btn_clear_logs: "Limpiar",
+        cc_drawer_expand: "Expandir",
+        cc_drawer_collapse: "Contraer",
+        wiz_title_edit: "Ajustes de Sistema e Idioma",
+        wiz_title_first: "Bienvenido a EclipseDrive",
+        wiz_hdr_desc: "Todos los ajustes se guardan en tu archivo .env local.",
+        wiz_lang_label: "Idioma de la interfaz",
+        lbl_theme_mode: "Modo de tema",
+        theme_dark: "Oscuro (Dark Obsidian)",
+        theme_light: "Claro (Solar Cream)",
+        wiz_dir_label: "1. Carpeta de Fotos / Videos / Música:",
+        wiz_btn_browse: "Examinar...",
+        wiz_pwd_label: "2. Contraseña de Administrador:",
+        wiz_mode_label: "3. Modo de Conexión a Internet:",
+        wiz_mode_cf: "Cloudflare Quick Tunnel (Recomendado: 100% Gratis)",
+        wiz_mode_custom: "Dominio Propio / DDNS (DuckDNS, Port Forwarding)",
+        wiz_mode_ngrok: "Ngrok Tunnel (Cuenta de Ngrok propia)",
+        wiz_mode_lan: "Solo Red Local LAN / Tailscale VPN (Máxima velocidad)",
+        wiz_custom_dom_label: "Ingresa tu Dominio (ej. https://media.domain.com):",
+        wiz_anon_share_chk: "Activar túnel Cloudflare anónimo para enlaces compartidos",
+        wiz_ngrok_token_label: "Ngrok Authtoken:",
+        wiz_ngrok_dom_label: "Dominio fijo de Ngrok (vacío = aleatorio):",
+        lbl_license_pro: "Licencia Pro Lifetime",
+        btn_copy_hwid: "Copiar ID de Máquina",
+        lbl_pro_active: "Licencia Pro Activada de por vida",
+        btn_activate: "Activar",
+        wiz_btn_cancel: "Cancelar",
+        wiz_btn_save: "💾 Guardar y Reiniciar",
+        wiz_btn_save_first: "💾 Guardar e Iniciar",
+        toast_copied: "¡Copiado al portapapeles!",
+        toast_saved: "¡Ajustes guardados con éxito!",
+        toast_error: "Error: "
+      },
+      fr: {
+        hero_card_title: "Contrôle & Connectivité",
+        cc_btn_open_local: "Ouvrir Web Admin (PC/LAN)",
+        lbl_local_net: "Hôte Local",
+        lbl_lan_net: "Réseau Local (Wi-Fi / LAN)",
+        btn_copy: "Copier",
+        lbl_public_link: "Lien Public / Internet",
+        status_no_public: "Connexion à Cloudflare...",
+        cc_btn_open_public: "Ouvrir Lien Public",
+        cc_btn_copy_public: "Copier Lien Public",
+        cc_btn_stop: "Arrêter le Serveur",
+        cc_btn_start: "Démarrer le Serveur",
+        cc_btn_restart: "Redémarrer",
+        lbl_storage_capacity: "Capacité de Stockage",
+        lbl_disk_free: "libre",
+        lbl_security_switches: "Sécurité & Automatisation",
+        lbl_safemode_title: "Mode Lecture Seule (Safe Mode)",
+        lbl_safemode_desc: "Verrouille toute écriture et suppression sur le disque",
+        cc_chk_autostart: "Lancer avec Windows",
+        lbl_autostart_desc: "Démarrage silencieux en arrière-plan",
+        cc_btn_open_folder: "Dossier de Données",
+        cc_btn_firewall: "Débloquer LAN (Pare-feu)",
+        cc_btn_shortcut: "Raccourci Bureau",
+        cc_logs_label: "Journaux d'activité",
+        btn_clear_logs: "Effacer",
+        cc_drawer_expand: "Agrandir",
+        cc_drawer_collapse: "Réduire",
+        wiz_title_edit: "Paramètres Système & Langue",
+        wiz_title_first: "Bienvenue sur EclipseDrive",
+        wiz_hdr_desc: "Tous les paramètres sont stockés dans votre fichier .env.",
+        wiz_lang_label: "Langue de l'interface",
+        lbl_theme_mode: "Thème d'affichage",
+        theme_dark: "Sombre (Dark Obsidian)",
+        theme_light: "Clair (Solar Cream)",
+        wiz_dir_label: "1. Dossier Photos / Vidéos / Musique :",
+        wiz_btn_browse: "Parcourir...",
+        wiz_pwd_label: "2. Mot de passe Administrateur :",
+        wiz_mode_label: "3. Mode de connexion Internet :",
+        wiz_mode_cf: "Cloudflare Quick Tunnel (Recommandé : 100% Gratuit)",
+        wiz_mode_custom: "Domaine Personnel / DDNS (DuckDNS, Port Forward)",
+        wiz_mode_ngrok: "Ngrok Tunnel (Pour compte personnel Ngrok)",
+        wiz_mode_lan: "Réseau Local LAN / VPN uniquement (Vitesse max)",
+        wiz_custom_dom_label: "Entrez votre Domaine (ex. https://media.domain.com) :",
+        wiz_anon_share_chk: "Activer le tunnel Cloudflare anonyme pour les partages",
+        wiz_ngrok_token_label: "Ngrok Authtoken :",
+        wiz_ngrok_dom_label: "Domaine fixe Ngrok (vide = gratuit aléatoire) :",
+        lbl_license_pro: "Licence Pro Lifetime",
+        btn_copy_hwid: "Copier Identifiant Machine",
+        lbl_pro_active: "Licence Pro Activée à vie",
+        btn_activate: "Activer",
+        wiz_btn_cancel: "Annuler",
+        wiz_btn_save: "💾 Enregistrer et Redémarrer",
+        wiz_btn_save_first: "💾 Enregistrer et Démarrer",
+        toast_copied: "Copié dans le presse-papiers !",
+        toast_saved: "Paramètres enregistrés !",
+        toast_error: "Erreur : "
+      }
+    };
+
+    /* 8 Sharp SVG Vector Flags */
+    const FLAGS_SVG = {
+      vi: `<svg viewBox="0 0 640 480" class="flag-icon"><rect width="640" height="480" fill="#da251d"/><polygon points="320,80 357,194 477,194 380,264 417,378 320,308 223,378 260,264 163,194 283,194" fill="#ffff00"/></svg>`,
+      en: `<svg viewBox="0 0 640 480" class="flag-icon"><rect width="640" height="480" fill="#bd3d44"/><path d="M0,37h640v37H0zM0,111h640v37H0zM0,185h640v37H0zM0,258h640v37H0zM0,332h640v37H0zM0,406h640v37H0z" fill="#fff"/><rect width="256" height="258" fill="#192f5d"/><g fill="#fff"><circle cx="40" cy="35" r="8"/><circle cx="90" cy="35" r="8"/><circle cx="140" cy="35" r="8"/><circle cx="190" cy="35" r="8"/><circle cx="65" cy="70" r="8"/><circle cx="115" cy="70" r="8"/><circle cx="165" cy="70" r="8"/><circle cx="215" cy="70" r="8"/><circle cx="40" cy="105" r="8"/><circle cx="90" cy="105" r="8"/><circle cx="140" cy="105" r="8"/><circle cx="190" cy="105" r="8"/><circle cx="65" cy="140" r="8"/><circle cx="115" cy="140" r="8"/><circle cx="165" cy="140" r="8"/><circle cx="215" cy="140" r="8"/><circle cx="40" cy="175" r="8"/><circle cx="90" cy="175" r="8"/><circle cx="140" cy="175" r="8"/><circle cx="190" cy="175" r="8"/><circle cx="65" cy="210" r="8"/><circle cx="115" cy="210" r="8"/><circle cx="165" cy="210" r="8"/><circle cx="215" cy="210" r="8"/></g></svg>`,
+      ja: `<svg viewBox="0 0 640 480" class="flag-icon"><rect width="640" height="480" fill="#ffffff"/><circle cx="320" cy="240" r="120" fill="#bc002d"/></svg>`,
+      ko: `<svg viewBox="0 0 640 480" class="flag-icon"><rect width="640" height="480" fill="#ffffff"/><circle cx="320" cy="240" r="100" fill="#c60c30"/><path d="M220,240a50,50 0 0,0 100,0a50,50 0 0,1 100,0a100,100 0 0,1 -200,0Z" fill="#003478"/><g stroke="#000" stroke-width="12"><path d="M140,110 l40,-30 M150,123 l40,-30 M160,136 l40,-30"/><path d="M480,370 l40,-30 M490,383 l40,-30 M500,396 l40,-30"/><path d="M140,370 l40,30 M150,357 l40,30 M160,344 l40,30"/><path d="M480,110 l40,30 M490,123 l40,30 M500,136 l40,30"/></g></svg>`,
+      zh: `<svg viewBox="0 0 640 480" class="flag-icon"><rect width="640" height="480" fill="#ee1c25"/><polygon points="120,60 135,105 180,105 145,133 160,175 120,150 80,175 95,133 60,105 105,105" fill="#ffff00"/><g fill="#ffff00"><circle cx="220" cy="50" r="14"/><circle cx="250" cy="90" r="14"/><circle cx="250" cy="140" r="14"/><circle cx="220" cy="180" r="14"/></g></svg>`,
+      ru: `<svg viewBox="0 0 640 480" class="flag-icon"><rect width="640" height="160" fill="#ffffff"/><rect y="160" width="640" height="160" fill="#0039a6"/><rect y="320" width="640" height="160" fill="#d52b1e"/></svg>`,
+      es: `<svg viewBox="0 0 640 480" class="flag-icon"><rect width="640" height="120" fill="#aa151b"/><rect y="120" width="640" height="240" fill="#f1bf00"/><rect y="360" width="640" height="120" fill="#aa151b"/></svg>`,
+      fr: `<svg viewBox="0 0 640 480" class="flag-icon"><rect width="213.3" height="480" fill="#002654"/><rect x="213.3" width="213.4" height="480" fill="#ffffff"/><rect x="426.7" width="213.3" height="480" fill="#ed2939"/></svg>`
+    };
+
+    const LANG_LABELS = {
+      vi: "Tiếng Việt (VI)",
+      en: "English (EN)",
+      ja: "日本語 (JA)",
+      ko: "한국어 (KO)",
+      zh: "中文 (ZH)",
+      ru: "Русский (RU)",
+      es: "Español (ES)",
+      fr: "Français (FR)"
+    };
+
+    /* OS Platform Detection */
+    let IS_MAC_OS = /Mac|Macintosh|Darwin/i.test(navigator.platform || navigator.userAgent || '');
+
+    /* Global State Object */
+    let state = {
+      server_status: 'starting', // starting | running | stopped
+      port: 8000,
+      local_url: 'http://127.0.0.1:8000',
+      lan_url: 'http://127.0.0.1:8000',
+      public_url: '',
+      root_path: IS_MAC_OS ? '~/EclipseDrive' : 'C:\\EclipseData',
+      disk: { used_gb: 0, total_gb: 0, free_gb: 0, pct: 0 },
+      readonly: false,
+      autostart: false,
+      firewall_open: false,
+      lang: 'vi',
+      theme: 'dark',
+      is_pro: false,
+      hwid: 'ECL-0000-0000-0000',
+      is_first_run: false,
+      env_config: {
+        ECLIPSE_ROOT: '',
+        ECLIPSE_PASSWORD: '',
+        TUNNEL_MODE: 'cloudflare',
+        CUSTOM_DOMAIN: '',
+        NGROK_TOKEN: '',
+        NGROK_DOMAIN: '',
+        USE_ANON_SHARE_TUNNEL: '1'
+      }
+    };
+
+    let selectedTunnelMode = 'cloudflare';
+    let isDrawerExpanded = false;
+
+    /* I18n Translator */
+    function t(key, fallback = '') {
+      const lang = state.lang || 'vi';
+      let val = '';
+      if (I18N[lang] && I18N[lang][key]) val = I18N[lang][key];
+      else if (I18N.vi[key]) val = I18N.vi[key];
+      else val = fallback || key;
+      if (IS_MAC_OS && (key === 'cc_chk_autostart' || key === 'lbl_autostart_desc')) {
+        val = val.replace(/Windows/g, 'macOS');
+      }
+      return val;
+    }
+
+    function applyLanguage(langCode) {
+      if (!I18N[langCode]) langCode = 'vi';
+      state.lang = langCode;
+      document.documentElement.setAttribute('lang', langCode);
+
+      // Update flag slot in header
+      const flagSlot = document.getElementById('currentFlagSlot');
+      if (flagSlot) flagSlot.innerHTML = FLAGS_SVG[langCode] || '';
+      const labelSlot = document.getElementById('currentLangLabel');
+      if (labelSlot) labelSlot.textContent = langCode.toUpperCase();
+
+      // Update all elements with data-i18n
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        el.textContent = t(k, el.textContent);
+      });
+
+      // Update dynamic elements
+      updateStatusPill();
+      updatePowerButton();
+
+      const drawerLabel = document.getElementById('drawerToggleLabel');
+      if (drawerLabel) {
+        drawerLabel.textContent = isDrawerExpanded ? t('cc_drawer_collapse') : t('cc_drawer_expand');
+      }
+
+      const freePctEl = document.getElementById('diskFreePct');
+      if (freePctEl && state.disk) {
+        freePctEl.textContent = `${state.disk.free_gb} GB ${t('lbl_disk_free', 'trống')} (${state.disk.pct}%)`;
+      }
+    }
+
+    function initLangMenu() {
+      const menu = document.getElementById('langMenu');
+      if (!menu) return;
+      menu.innerHTML = '';
+      Object.keys(I18N).forEach(code => {
+        const btn = document.createElement('button');
+        btn.className = 'lang-menu-item' + (code === state.lang ? ' active' : '');
+        btn.innerHTML = `${FLAGS_SVG[code]} <span>${LANG_LABELS[code]}</span>`;
+        btn.onclick = () => {
+          changeLanguage(code);
+          toggleLangMenu(false);
+        };
+        menu.appendChild(btn);
+      });
+    }
+
+    function toggleLangMenu(force) {
+      const menu = document.getElementById('langMenu');
+      if (!menu) return;
+      if (typeof force === 'boolean') {
+        menu.classList.toggle('show', force);
+      } else {
+        menu.classList.toggle('show');
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const container = document.querySelector('.dropdown-container');
+      if (container && !container.contains(e.target)) {
+        toggleLangMenu(false);
+      }
+    });
+
+    /* Theme Management */
+    function applyTheme(themeName) {
+      const tName = (themeName === 'light') ? 'light' : 'dark';
+      state.theme = tName;
+      if (tName === 'light') {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+        document.getElementById('themeIconSun').style.display = 'block';
+        document.getElementById('themeIconMoon').style.display = 'none';
+      } else {
+        document.documentElement.classList.remove('light');
+        document.documentElement.classList.add('dark');
+        document.getElementById('themeIconSun').style.display = 'none';
+        document.getElementById('themeIconMoon').style.display = 'block';
+      }
+    }
+
+    function toggleTheme() {
+      const newTheme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(newTheme);
+      bridgeCall('set_theme', newTheme);
+    }
+
+    /* Status Pill & Power Button */
+    function updateStatusPill() {
+      const pill = document.getElementById('statusPill');
+      const text = document.getElementById('statusPillText');
+      const brandLogo = document.getElementById('ccBrandLogo');
+
+      if (brandLogo) {
+        if (state.server_status === 'stopped') {
+          brandLogo.src = '../static/icons/eclipse_stopped.png';
+          brandLogo.title = 'EclipseDrive (Offline - Nguyệt thực)';
+        } else {
+          brandLogo.src = '../static/icons/eclipse_logo.png';
+          brandLogo.title = 'EclipseDrive (Online - Nhật thực)';
+        }
+      }
+
+      if (!pill || !text) return;
+
+      pill.className = 'status-pill status-' + state.server_status;
+      if (state.server_status === 'running') {
+        text.textContent = state.lang === 'vi' ? `● ĐANG HOẠT ĐỘNG (PORT ${state.port})` : `● ONLINE (PORT ${state.port})`;
+      } else if (state.server_status === 'starting') {
+        text.textContent = state.lang === 'vi' ? '● ĐANG KHỞI ĐỘNG...' : '● STARTING...';
+      } else {
+        text.textContent = state.lang === 'vi' ? '● ĐÃ TẮT (OFFLINE)' : '● OFFLINE';
+      }
+    }
+
+    function updatePowerButton() {
+      const btn = document.getElementById('serverPowerBtn');
+      const text = document.getElementById('serverPowerBtnText');
+      if (!btn || !text) return;
+
+      if (state.server_status === 'running') {
+        btn.className = 'btn-power-toggle is-running';
+        text.textContent = t('cc_btn_stop');
+      } else {
+        btn.className = 'btn-power-toggle is-stopped';
+        text.textContent = t('cc_btn_start');
+      }
+    }
+
+    /* State Sync Receiver & Applicator */
+    function applyState(s) {
+      if (!s) return;
+      const prevIsMac = IS_MAC_OS;
+      if (s.os_platform === 'darwin') {
+        IS_MAC_OS = true;
+      }
+      updateState(s);
+      if (IS_MAC_OS !== prevIsMac) {
+        applyOsDefaults();
+        applyLanguage(state.lang || 'vi');
+      }
+    }
+    window.applyState = applyState;
+
+    function updateState(newState) {
+      if (!newState) return;
+      state = Object.assign({}, state, newState);
+
+      // Status Pill, Brand Logo & Power Button
+      updateStatusPill();
+      updatePowerButton();
+      renderUpdatePill();
+
+      // Badge Pro
+      const badge = document.getElementById('badgePro');
+      if (badge) {
+        if (state.is_pro) {
+          badge.className = 'badge-pro';
+          badge.textContent = '👑 PRO';
+        } else {
+          badge.className = 'badge-studio';
+          badge.textContent = 'STUDIO';
+        }
+      }
+
+      // Theme & Lang
+      applyTheme(state.theme);
+      applyLanguage(state.lang);
+
+      // URLs
+      const localEl = document.getElementById('localUrlText');
+      if (localEl) localEl.textContent = state.local_url || `http://127.0.0.1:${state.port}`;
+      const lanEl = document.getElementById('lanUrlText');
+      if (lanEl) lanEl.textContent = state.lan_url || state.local_url;
+
+      // Public URL
+      const pubEl = document.getElementById('publicUrlText');
+      if (pubEl) {
+        if (state.public_url) {
+          pubEl.textContent = state.public_url;
+          pubEl.style.color = 'var(--accent-gold)';
+        } else if (state.server_status === 'running') {
+          pubEl.textContent = t('status_no_public', 'Đang kết nối Cloudflare...');
+          pubEl.style.color = 'var(--text-muted)';
+        } else {
+          pubEl.textContent = state.lang === 'vi' ? 'Chưa kích hoạt' : 'Inactive';
+          pubEl.style.color = 'var(--text-muted)';
+        }
+      }
+
+      // Storage
+      const pathEl = document.getElementById('storageRootPath');
+      if (pathEl) pathEl.textContent = state.root_path || (IS_MAC_OS ? '~/EclipseDrive' : 'C:\\EclipseData');
+
+      const usedTotalEl = document.getElementById('diskUsedTotal');
+      const freePctEl = document.getElementById('diskFreePct');
+      const fillEl = document.getElementById('diskProgressFill');
+      if (state.disk) {
+        const d = state.disk;
+        if (usedTotalEl) usedTotalEl.textContent = `${d.used_gb} GB / ${d.total_gb} GB`;
+        if (freePctEl) freePctEl.textContent = `${d.free_gb} GB ${t('lbl_disk_free', 'trống')} (${d.pct}%)`;
+        if (fillEl) {
+          fillEl.style.width = Math.min(100, Math.max(0, d.pct)) + '%';
+          if (d.pct >= 88) {
+            fillEl.classList.add('danger');
+          } else {
+            fillEl.classList.remove('danger');
+          }
+        }
+      }
+
+      // Switches
+      const safeSwitch = document.getElementById('switchSafeMode');
+      if (safeSwitch) safeSwitch.classList.toggle('active', Boolean(state.readonly));
+      const autoSwitch = document.getElementById('switchAutostart');
+      if (autoSwitch) autoSwitch.classList.toggle('active', Boolean(state.autostart));
+
+      // HWID display in modal
+      const hwidEl = document.getElementById('hwidDisplay');
+      if (hwidEl) hwidEl.textContent = `HWID: ${state.hwid || 'ECL-0000-0000-0000'}`;
+
+      const proNotice = document.getElementById('proActiveNotice');
+      const proForm = document.getElementById('proActivationForm');
+      if (proNotice && proForm) {
+        if (state.is_pro) {
+          proNotice.style.display = 'block';
+          proForm.style.display = 'none';
+        } else {
+          proNotice.style.display = 'none';
+          proForm.style.display = 'flex';
+        }
+      }
+
+      // First run trigger
+      if (state.is_first_run) {
+        openSettingsModal(true);
+      }
+    }
+
+    /* Logs & Telemetry Drawer */
+    function appendLog(line) {
+      if (!line) return;
+      const preview = document.getElementById('drawerLogPreview');
+      if (preview) {
+        preview.textContent = line.replace(/\[\d{2}:\d{2}:\d{2}\]/g, '').trim();
+      }
+
+      const terminal = document.getElementById('consoleTerminal');
+      if (!terminal) return;
+
+      const p = document.createElement('div');
+      p.className = 'console-line';
+
+      // Match time [HH:MM:SS]
+      const match = line.match(/^(\[\d{2}:\d{2}:\d{2}\])(.*)$/);
+      if (match) {
+        p.innerHTML = `<span class="console-time tabular-nums">${escapeHtml(match[1])}</span><span>${escapeHtml(match[2])}</span>`;
+      } else {
+        p.textContent = line;
+      }
+
+      terminal.appendChild(p);
+
+      // Auto scroll to bottom
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function clearLogs() {
+      const terminal = document.getElementById('consoleTerminal');
+      if (terminal) terminal.innerHTML = '';
+      const preview = document.getElementById('drawerLogPreview');
+      if (preview) preview.textContent = '---';
+      bridgeCall('clear_logs');
+    }
+
+    function toggleDrawer(force) {
+      const drawer = document.getElementById('telemetryDrawer');
+      const label = document.getElementById('drawerToggleLabel');
+      const chevron = document.getElementById('drawerChevron');
+      if (!drawer) return;
+
+      isDrawerExpanded = (typeof force === 'boolean') ? force : !isDrawerExpanded;
+      drawer.classList.toggle('expanded', isDrawerExpanded);
+
+      if (isDrawerExpanded) {
+        label.textContent = t('cc_drawer_collapse');
+        chevron.style.transform = 'rotate(180deg)';
+        const terminal = document.getElementById('consoleTerminal');
+        if (terminal) terminal.scrollTop = terminal.scrollHeight;
+      } else {
+        label.textContent = t('cc_drawer_expand');
+        chevron.style.transform = 'rotate(0deg)';
+      }
+    }
+
+    /* Actions & Bridge Calls */
+    async function bridgeCall(method, ...args) {
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api[method] === 'function') {
+        try {
+          return await window.pywebview.api[method](...args);
+        } catch (err) {
+          console.error(`Bridge method ${method} error:`, err);
+          showToast(err && err.message ? err.message : String(err), 'error');
+          throw err;
+        }
+      } else {
+        // Fallback for browser preview / testing
+        console.log(`[Bridge Simulation] Calling ${method}`, args);
+        return simulateBridgeCall(method, ...args);
+      }
+    }
+
+    function openLocalWeb() { bridgeCall('open_local_web'); }
+    function openPublicWeb() { bridgeCall('open_public_web'); }
+    function copyPublicUrl() {
+      bridgeCall('copy_public_url');
+      if (state.public_url) copyText(state.public_url);
+    }
+    function openDataFolder() { bridgeCall('open_data_folder'); }
+    function openLanFirewall() { bridgeCall('open_firewall'); }
+    function createDesktopShortcut() { bridgeCall('create_desktop_shortcut'); }
+    function minimizeWindow() { bridgeCall('minimize_window'); }
+    function hideToTray() { bridgeCall('hide_to_tray'); }
+
+    function toggleServerPower() {
+      if (state.server_status === 'running') {
+        state.server_status = 'stopped';
+        updateStatusPill();
+        updatePowerButton();
+        bridgeCall('stop_server');
+      } else {
+        state.server_status = 'starting';
+        updateStatusPill();
+        updatePowerButton();
+        bridgeCall('start_server');
+      }
+    }
+
+    function restartServer() {
+      const spin = document.getElementById('restartSpinner');
+      if (spin) spin.style.animation = 'spin 0.8s linear infinite';
+      bridgeCall('restart_server').finally(() => {
+        if (spin) spin.style.animation = '';
+      });
+    }
+
+    function toggleSafeMode() {
+      state.readonly = !state.readonly;
+      const sw = document.getElementById('switchSafeMode');
+      if (sw) sw.classList.toggle('active', state.readonly);
+      bridgeCall('toggle_readonly', state.readonly);
+    }
+
+    function toggleAutostart() {
+      state.autostart = !state.autostart;
+      const sw = document.getElementById('switchAutostart');
+      if (sw) sw.classList.toggle('active', state.autostart);
+      bridgeCall('toggle_autostart', state.autostart);
+    }
+
+    function changeLanguage(code) {
+      applyLanguage(code);
+      initLangMenu();
+      bridgeCall('set_language', code);
+    }
+
+    /* Clipboard Copy with Fallback & Toast */
+    function copyText(text) {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(t('toast_copied'), 'success');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(t('toast_copied'), 'success');
+      } catch (e) {
+        showToast('Error copying', 'error');
+      }
+    }
+
+    function copyHwid() {
+      copyText(state.hwid);
+    }
+
+    /* Toast Notification Display */
+    function showToast(message, level = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      toast.className = `toast-pill ${level}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.transition = 'opacity 0.25s, transform 0.25s';
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    /* ===================================================================
+       SETTINGS / FIRST-RUN MODAL CONTROLLER
+       =================================================================== */
+    function openSettingsModal(isFirstRun = false) {
+      const backdrop = document.getElementById('settingsBackdrop');
+      if (!backdrop) return;
+
+      state.is_first_run = Boolean(isFirstRun);
+
+      const title = document.getElementById('modalTitle');
+      const desc = document.getElementById('modalDesc');
+      const closeBtn = document.getElementById('modalCloseBtn');
+      const cancelBtn = document.getElementById('modalCancelBtn');
+      const saveBtn = document.getElementById('modalSaveBtn');
+
+      if (state.is_first_run) {
+        title.textContent = t('wiz_title_first');
+        closeBtn.style.display = 'none';
+        cancelBtn.style.display = 'none';
+        saveBtn.textContent = t('wiz_btn_save_first');
+      } else {
+        title.textContent = t('wiz_title_edit');
+        closeBtn.style.display = 'flex';
+        cancelBtn.style.display = 'block';
+        saveBtn.textContent = t('wiz_btn_save');
+      }
+
+      // Populate form values from state.env_config
+      const cfg = state.env_config || {};
+      document.getElementById('modalRootInput').value = cfg.ECLIPSE_ROOT || state.root_path || '';
+      document.getElementById('modalPwdInput').value = cfg.ECLIPSE_PASSWORD || '';
+      document.getElementById('modalLangSelect').value = state.lang || 'vi';
+      document.getElementById('modalThemeSelect').value = state.theme || 'dark';
+
+      // Tunnel Mode
+      selectTunnelMode(cfg.TUNNEL_MODE || 'cloudflare');
+      document.getElementById('modalCustomDomainInput').value = cfg.CUSTOM_DOMAIN || '';
+      document.getElementById('modalAnonShareChk').checked = (cfg.USE_ANON_SHARE_TUNNEL !== '0');
+      document.getElementById('modalNgrokTokenInput').value = cfg.NGROK_TOKEN || '';
+      document.getElementById('modalNgrokDomainInput').value = cfg.NGROK_DOMAIN || '';
+
+      backdrop.classList.add('active');
+    }
+
+    function closeSettingsModal() {
+      const backdrop = document.getElementById('settingsBackdrop');
+      if (backdrop) backdrop.classList.remove('active');
+    }
+
+    function selectTunnelMode(mode) {
+      selectedTunnelMode = mode;
+      ['cloudflare', 'custom', 'ngrok', 'lan'].forEach(m => {
+        const card = document.getElementById('modeCard_' + m);
+        if (card) card.classList.toggle('selected', m === mode);
+      });
+
+      document.getElementById('customDetailsBox').style.display = (mode === 'custom') ? 'flex' : 'none';
+      document.getElementById('ngrokDetailsBox').style.display = (mode === 'ngrok') ? 'flex' : 'none';
+    }
+
+    function onModalLangChange(val) {
+      applyLanguage(val);
+      initLangMenu();
+    }
+
+    function onModalThemeChange(val) {
+      applyTheme(val);
+    }
+
+    async function browseFolderDialog() {
+      const chosen = await bridgeCall('browse_folder');
+      if (chosen) {
+        document.getElementById('modalRootInput').value = chosen;
+      }
+    }
+
+    function togglePasswordVisibility(inputId) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      input.type = (input.type === 'password') ? 'text' : 'password';
+    }
+
+    async function activateLicense() {
+      const keyInput = document.getElementById('licenseKeyInput');
+      const key = keyInput ? keyInput.value.trim() : '';
+      if (!key) {
+        showToast('Vui lòng nhập License Key!', 'error');
+        return;
+      }
+      const res = await bridgeCall('activate_license', key);
+      if (res && res.success) {
+        showToast(res.message || 'Kích hoạt Pro thành công!', 'success');
+        state.is_pro = true;
+        updateState({ is_pro: true });
+      } else {
+        showToast(res && res.message ? res.message : 'Kích hoạt thất bại!', 'error');
+      }
+    }
+
+    async function saveSettingsFromModal() {
+      const rootPath = document.getElementById('modalRootInput').value.trim();
+      const pwd = document.getElementById('modalPwdInput').value.trim();
+      const lang = document.getElementById('modalLangSelect').value;
+      const theme = document.getElementById('modalThemeSelect').value;
+
+      if (!rootPath) {
+        showToast('Vui lòng chọn thư mục lưu trữ!', 'error');
+        return;
+      }
+      if (pwd.length < 4) {
+        showToast('Mật khẩu quản trị phải có ít nhất 4 ký tự!', 'error');
+        return;
+      }
+
+      const settings = {
+        ECLIPSE_ROOT: rootPath,
+        ECLIPSE_PASSWORD: pwd,
+        APP_LANG: lang,
+        APP_THEME: theme,
+        TUNNEL_MODE: selectedTunnelMode,
+        CUSTOM_DOMAIN: document.getElementById('modalCustomDomainInput').value.trim(),
+        USE_ANON_SHARE_TUNNEL: document.getElementById('modalAnonShareChk').checked ? '1' : '0',
+        NGROK_TOKEN: document.getElementById('modalNgrokTokenInput').value.trim(),
+        NGROK_DOMAIN: document.getElementById('modalNgrokDomainInput').value.trim()
+      };
+
+      const res = await bridgeCall('save_settings', settings);
+      if (res && res.success === false) {
+        showToast(res.error || 'Lưu cài đặt thất bại', 'error');
+        return;
+      }
+
+      showToast(t('toast_saved'), 'success');
+      closeSettingsModal();
+    }
+
+    function renderUpdatePill() {
+      const btn = document.getElementById('updatePillBtn');
+      const txt = document.getElementById('updatePillText');
+      const fill = document.getElementById('updatePillFill');
+      const icon = document.getElementById('updatePillIcon');
+      if (!btn || !txt || !fill || !icon) return;
+
+      const curVer = state.app_version || '1.0.0';
+      const u = state.update || {};
+      const isVi = (state.lang || 'vi') === 'vi';
+
+      if (u.downloading) {
+        const pct = Math.min(100, Math.max(0, Number(u.progress || 0)));
+        btn.className = 'update-pill tabular-nums is-downloading';
+        fill.style.width = `${pct}%`;
+        icon.classList.add('spin-icon');
+        txt.textContent = isVi ? `Đang tải ${pct}%` : `Updating ${pct}%`;
+        btn.title = u.progress_text || txt.textContent;
+        return;
+      }
+
+      fill.style.width = '0%';
+      if (u.checking) {
+        btn.className = 'update-pill tabular-nums';
+        icon.classList.add('spin-icon');
+        txt.textContent = isVi ? 'Đang kiểm tra...' : 'Checking...';
+        btn.title = txt.textContent;
+        return;
+      }
+
+      icon.classList.remove('spin-icon');
+      if (u.update_available && u.latest_version) {
+        btn.className = 'update-pill tabular-nums has-update';
+        txt.textContent = isVi ? `⬆ Cập nhật v${u.latest_version}` : `⬆ Update v${u.latest_version}`;
+        btn.title = isVi
+          ? `Bấm để tự động tải và nâng cấp lên v${u.latest_version} (giữ nguyên dữ liệu)`
+          : `Click to download and upgrade to v${u.latest_version}`;
+      } else {
+        btn.className = 'update-pill tabular-nums';
+        txt.textContent = `v${curVer}`;
+        btn.title = isVi ? `Phiên bản v${curVer} — Bấm để kiểm tra bản cập nhật mới` : `Version v${curVer} — Click to check for updates`;
+      }
+    }
+
+    function onUpdatePillClick() {
+      const u = state.update || {};
+      if (u.downloading || u.checking) return;
+      if (u.update_available && u.download_url) {
+        bridgeCall('install_update');
+      } else {
+        if (!state.update) state.update = {};
+        state.update.checking = true;
+        renderUpdatePill();
+        bridgeCall('check_update');
+      }
+    }
+
+    /* Helper: Escape HTML string */
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /* ===================================================================
+       6. GLOBAL EVENT LISTENER FROM PYTHON BRIDGE
+       =================================================================== */
+    window.__ccOnEvent = function(ev) {
+      if (!ev || !ev.type) return;
+      switch (ev.type) {
+        case 'state':
+          applyState(ev.data);
+          break;
+        case 'log':
+          appendLog(ev.line);
+          break;
+        case 'logs':
+          if (Array.isArray(ev.lines)) {
+            ev.lines.forEach(l => appendLog(l));
+          }
+          break;
+        case 'toast':
+          showToast(ev.message, ev.level || 'info');
+          break;
+        case 'clear_logs':
+          clearLogs();
+          break;
+        case 'open_settings':
+          openSettingsModal(Boolean(ev.first_run));
+          break;
+        case 'update_progress':
+          if (!state.update) state.update = {};
+          state.update.downloading = true;
+          state.update.progress = Number(ev.progress || 0);
+          state.update.progress_text = ev.text || '';
+          renderUpdatePill();
+          break;
+        default:
+          console.warn('Unknown __ccOnEvent:', ev);
+      }
+    };
+
+    /* ===================================================================
+       7. SAFE FALLBACK WHEN PYWEBVIEW BRIDGE IS ABSENT
+       =================================================================== */
+    function simulateBridgeCall(method) {
+      return Promise.resolve(method === 'browse_folder' ? '' : { success: false, offline: true });
+    }
+    function parseUrlConfig() {
+      try { return new URLSearchParams(window.location.search || (window.location.hash.startsWith('#') ? '?' + window.location.hash.slice(1) : '')); }
+      catch (e) { return new URLSearchParams(''); }
+    }
+
+    /* ===================================================================
+       8. INITIALIZATION ON LOAD
+       =================================================================== */
+    function applyOsDefaults() {
+      if (!IS_MAC_OS) return;
+      const pathEl = document.getElementById('storageRootPath');
+      if (pathEl && (!pathEl.textContent || pathEl.textContent.trim() === 'D:\\EclipseMedia\\Storage' || pathEl.textContent.trim() === 'C:\\EclipseData')) {
+        pathEl.textContent = '~/EclipseDrive';
+      }
+      const rootInput = document.getElementById('modalRootInput') || document.getElementById('wizRootInput');
+      if (rootInput) {
+        rootInput.placeholder = '/Volumes/Media hoặc ~/EclipseDrive';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyOsDefaults();
+      initLangMenu();
+      const params = parseUrlConfig();
+      const initialLang = (params.get('lang') && I18N[params.get('lang')]) ? params.get('lang') : 'vi';
+      const initialTheme = params.get('theme') === 'light' ? 'light' : 'dark';
+      applyLanguage(initialLang);
+      applyTheme(initialTheme);
+
+      const isDesktopMode = (params.get('desktop') === '1' || window.location.hash.includes('desktop=1') || Boolean(window.pywebview));
+
+      let stateLoaded = false;
+      const fetchInitialState = () => {
+        if (stateLoaded) return;
+        if (window.pywebview && window.pywebview.api) {
+          stateLoaded = true;
+          bridgeCall('get_state').then(st => {
+            if (st) applyState(st);
+          }).catch(err => {
+            console.error('get_state error:', err);
+          });
+        }
+      };
+
+      // Check if pywebview is already injected
+      if (window.pywebview && window.pywebview.api) {
+        fetchInitialState();
+      } else {
+        window.addEventListener('pywebviewready', () => {
+          fetchInitialState();
+        });
+
+        if (isDesktopMode) {
+          // Run a lightweight retry interval (every 150ms up to 10s) checking if window.pywebview.api is ready
+          const startTime = Date.now();
+          const retryTimer = setInterval(() => {
+            if (stateLoaded || (window.pywebview && window.pywebview.api)) {
+              clearInterval(retryTimer);
+              fetchInitialState();
+            } else if (Date.now() - startTime > 10000) {
+              clearInterval(retryTimer);
+            }
+          }, 150);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
