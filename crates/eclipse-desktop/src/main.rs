@@ -120,6 +120,7 @@ pub struct DesktopArgs {
     pub headless: bool,
     pub open_control_center: bool,
     pub no_tunnel: bool,
+    pub warnings: Vec<String>,
 }
 
 impl DesktopArgs {
@@ -188,7 +189,11 @@ impl DesktopArgs {
                 "--headless" => parsed.headless = true,
                 "--open-control-center" => parsed.open_control_center = true,
                 "--no-tunnel" => parsed.no_tunnel = true,
-                other => return Err(format!("Unknown CLI argument: {other}")),
+                other => {
+                    parsed
+                        .warnings
+                        .push(format!("Ignoring unknown CLI argument: {other}"));
+                }
             }
         }
 
@@ -239,6 +244,10 @@ fn main() {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
         )
         .init();
+
+    for warning in &args.warnings {
+        tracing::warn!("{warning}");
+    }
 
     let cfg = match AppConfig::load(args.env, args.root, args.port, args.static_dir) {
         Ok(c) => c,
@@ -382,10 +391,15 @@ mod tests {
         let args = DesktopArgs::parse_from(["--port=9090", "--root=/data"]).unwrap();
         assert_eq!(args.port, Some(9090));
         assert_eq!(args.root, Some(PathBuf::from("/data")));
+        assert!(args.warnings.is_empty());
+
+        let unknown = DesktopArgs::parse_from(["--unknown-flag", "--port=9090"]).unwrap();
+        assert_eq!(unknown.port, Some(9090));
+        assert_eq!(unknown.warnings.len(), 1);
+        assert!(unknown.warnings[0].contains("--unknown-flag"));
 
         assert!(DesktopArgs::parse_from(["--port"]).is_err());
         assert!(DesktopArgs::parse_from(["--port", "notanumber"]).is_err());
-        assert!(DesktopArgs::parse_from(["--unknown-flag"]).is_err());
     }
 
     #[test]

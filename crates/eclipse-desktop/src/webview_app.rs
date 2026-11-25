@@ -657,15 +657,22 @@ impl DesktopController {
         }
         self.emit_state().await;
 
-        let launch_res = launch_downloaded_installer(&temp_path);
+        let launch_res = launch_downloaded_installer(&temp_path, &self.exe_path);
         match launch_res {
-            Ok(()) => {
+            Ok(relaunching) => {
                 self.app_state.push_log(&format!(
                     "📦 Đã tải và mở trình cài đặt cập nhật: {}",
                     temp_path.display()
                 ));
                 self.emit_toast("Đã khởi chạy trình cài đặt cập nhật!", "success");
-                json!({ "success": true })
+                if relaunching {
+                    let proxy = self.proxy.clone();
+                    self.rt_handle.spawn(async move {
+                        tokio::time::sleep(Duration::from_millis(400)).await;
+                        let _ = proxy.send_event(UserEvent::QuitApp);
+                    });
+                }
+                json!({ "success": true, "relaunching": relaunching })
             }
             Err(e) => {
                 warn!("Could not launch update installer directly: {e}");
@@ -1037,28 +1044,149 @@ fn is_dev_unrestricted(cfg: &AppConfig) -> bool {
     !restricted
 }
 
-fn launch_downloaded_installer(path: &Path) -> Result<(), String> {
+#[cfg(any(target_os = "macos", test))]
+fn posix_shell_quote(p: &Path) -> String {
+    let raw = p.to_string_lossy();
+    let escaped = raw.replace('\'', "'\\''");
+    format!("'{escaped}'")
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn resolve_macos_target_app(exe_path: &Path) -> PathBuf {
+    for ancestor in exe_path.ancestors() {
+        if ancestor
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("app"))
+        {
+            return ancestor.to_path_buf();
+        }
+    }
+    PathBuf::from("/Applications/EclipseMediaServer.app")
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn find_extracted_app_bundle(stage_dir: &Path) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(stage_dir).ok()?;
+    let mut subdirs = Vec::new();
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_dir() {
+            if p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("app"))
+            {
+                return Some(p);
+            }
+            subdirs.push(p);
+        }
+    }
+    for sub in subdirs {
+        if let Ok(inner) = std::fs::read_dir(sub) {
+            for entry in inner.flatten() {
+                let p = entry.path();
+                if p.is_dir()
+                    && p.extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|e| e.eq_ignore_ascii_case("app"))
+                {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn build_macos_update_script(
+    pid: u32,
+    new_app: &Path,
+    target_app: &Path,
+    stage_dir: &Path,
+    zip_path: &Path,
+) -> String {
+    let new_q = posix_shell_quote(new_app);
+    let target_q = posix_shell_quote(target_app);
+    let stage_q = posix_shell_quote(stage_dir);
+    let zip_q = posix_shell_quote(zip_path);
+    format!(
+        "#!/bin/bash\nset -e\nPID={pid}\nwhile kill -0 \"$PID\" 2>/dev/null; do\n  sleep 0.25\ndone\nrm -rf {target_q}\nmv {new_q} {target_q}\nxattr -cr {target_q} || true\nopen {target_q}\nrm -rf {stage_q} {zip_q} || true\n"
+    )
+}
+
+fn launch_downloaded_installer(path: &Path, exe_path: &Path) -> Result<bool, String> {
     #[cfg(target_os = "windows")]
     {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let _ = exe_path;
         std::process::Command::new(path)
+            .args([
+                "/VERYSILENT",
+                "/SUPPRESSMSGBOXES",
+                "/NORESTART",
+                "/CLOSEAPPLICATIONS",
+                "/AUTORELAUNCH=1",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
             .spawn()
-            .map(|_| ())
+            .map(|_| true)
             .map_err(|e| format!("Không thể mở trình cài đặt {}: {e}", path.display()))
     }
     #[cfg(target_os = "macos")]
     {
-        std::process::Command::new("open")
-            .arg(path)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("Cannot open {}: {e}", path.display()))
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .unwrap_or_default();
+        if ext == "zip" {
+            let pid = std::process::id();
+            let stage_dir = std::env::temp_dir().join(format!("eclipse_upd_stage_{pid}"));
+            let _ = std::fs::remove_dir_all(&stage_dir);
+            std::fs::create_dir_all(&stage_dir)
+                .map_err(|e| format!("Cannot create update staging dir: {e}"))?;
+
+            let ditto_status = std::process::Command::new("ditto")
+                .arg("-x")
+                .arg("-k")
+                .arg(path)
+                .arg(&stage_dir)
+                .status()
+                .map_err(|e| format!("Failed to run ditto: {e}"))?;
+            if !ditto_status.success() {
+                return Err(format!("ditto extraction failed with status {ditto_status}"));
+            }
+
+            let new_app = find_extracted_app_bundle(&stage_dir)
+                .ok_or_else(|| "No .app bundle found inside downloaded update archive".to_string())?;
+            let target_app = resolve_macos_target_app(exe_path);
+            let script_path = stage_dir.join("apply_mac_update.sh");
+            let script = build_macos_update_script(pid, &new_app, &target_app, &stage_dir, path);
+            std::fs::write(&script_path, script)
+                .map_err(|e| format!("Failed to write macOS update script: {e}"))?;
+
+            std::process::Command::new("/bin/bash")
+                .arg(&script_path)
+                .spawn()
+                .map_err(|e| format!("Failed to spawn macOS update script: {e}"))?;
+            Ok(true)
+        } else {
+            std::process::Command::new("open")
+                .arg(path)
+                .spawn()
+                .map(|_| false)
+                .map_err(|e| format!("Cannot open {}: {e}", path.display()))
+        }
     }
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
+        let _ = exe_path;
         std::process::Command::new("xdg-open")
             .arg(path)
             .spawn()
-            .map(|_| ())
+            .map(|_| false)
             .map_err(|e| format!("Cannot open {}: {e}", path.display()))
     }
 }
@@ -1560,5 +1688,39 @@ mod tests {
         assert_eq!(normalize_http_url("https://a.b/"), "https://a.b");
         assert_eq!(normalize_http_url("http://127.0.0.1:8000"), "http://127.0.0.1:8000");
         assert_eq!(normalize_http_url("  "), "");
+    }
+
+    #[test]
+    fn test_macos_update_helpers() {
+        assert_eq!(
+            resolve_macos_target_app(Path::new(
+                "/Applications/EclipseMediaServer.app/Contents/MacOS/eclipse-desktop"
+            )),
+            PathBuf::from("/Applications/EclipseMediaServer.app")
+        );
+        assert_eq!(
+            resolve_macos_target_app(Path::new("/usr/local/bin/eclipse-desktop")),
+            PathBuf::from("/Applications/EclipseMediaServer.app")
+        );
+
+        let stage = std::env::temp_dir().join(format!("eclipse_mac_upd_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&stage);
+        let nested_app = stage.join("EclipseMediaServer.app");
+        std::fs::create_dir_all(&nested_app).unwrap();
+        assert_eq!(find_extracted_app_bundle(&stage), Some(nested_app.clone()));
+
+        let script = build_macos_update_script(
+            4242,
+            &nested_app,
+            Path::new("/Applications/EclipseMediaServer.app"),
+            &stage,
+            Path::new("/tmp/update.zip"),
+        );
+        assert!(script.contains("PID=4242"));
+        assert!(script.contains("kill -0 \"$PID\""));
+        assert!(script.contains("xattr -cr '/Applications/EclipseMediaServer.app'"));
+        assert!(script.contains("open '/Applications/EclipseMediaServer.app'"));
+
+        let _ = std::fs::remove_dir_all(&stage);
     }
 }

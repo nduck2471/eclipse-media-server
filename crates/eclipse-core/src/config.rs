@@ -615,6 +615,146 @@ pub fn is_owner_edition(cfg: &AppConfig) -> bool {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedDefaults {
+    pub env_file: PathBuf,
+    pub app_support_dir: Option<PathBuf>,
+    pub default_root: PathBuf,
+    pub static_dir: PathBuf,
+    pub templates_dir: PathBuf,
+}
+
+fn is_macos_app_bundle_dir(exe_dir: &Path) -> bool {
+    let mut comps = exe_dir.components().rev();
+    matches!(
+        (comps.next(), comps.next()),
+        (
+            Some(std::path::Component::Normal(m)),
+            Some(std::path::Component::Normal(c))
+        ) if m == "MacOS" && c == "Contents"
+    )
+}
+
+fn current_home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("USERPROFILE")
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from)
+        })
+}
+
+/// Resolves default `.env`, media root, `static`, and `templates` paths for dev and installed app bundles.
+pub fn resolve_installed_paths(
+    cwd: &Path,
+    exe_dir: Option<&Path>,
+    home_dir: Option<&Path>,
+    is_macos: bool,
+) -> ResolvedDefaults {
+    let cwd = clean_windows_path(cwd.to_path_buf());
+    let exe_dir = exe_dir.map(|p| clean_windows_path(p.to_path_buf()));
+    let home_dir = home_dir.map(|p| clean_windows_path(p.to_path_buf()));
+
+    let in_app_bundle = is_macos
+        && exe_dir
+            .as_deref()
+            .map(is_macos_app_bundle_dir)
+            .unwrap_or(false);
+    let app_support_dir = if in_app_bundle {
+        home_dir
+            .as_ref()
+            .map(|h| h.join("Library").join("Application Support").join("EclipseDrive"))
+    } else {
+        None
+    };
+
+    let mut env_candidates = Vec::new();
+    if let Some(ref app_sup) = app_support_dir {
+        env_candidates.push(app_sup.join(".env"));
+    }
+    env_candidates.push(cwd.join(".env"));
+    if let Some(ref ed) = exe_dir {
+        env_candidates.push(ed.join(".env"));
+    }
+    env_candidates.push(cwd.join("..").join(".env"));
+
+    let env_fallback = app_support_dir
+        .as_ref()
+        .map(|d| d.join(".env"))
+        .or_else(|| exe_dir.as_ref().map(|ed| ed.join(".env")))
+        .unwrap_or_else(|| cwd.join(".env"));
+    let env_file = clean_windows_path(
+        env_candidates
+            .into_iter()
+            .find(|p| p.is_file())
+            .unwrap_or(env_fallback),
+    );
+
+    let default_root = clean_windows_path(if is_macos {
+        home_dir
+            .as_ref()
+            .map(|h| h.join("EclipseDrive"))
+            .or_else(|| exe_dir.as_ref().map(|ed| ed.join("EclipseData")))
+            .unwrap_or_else(|| cwd.join("EclipseData"))
+    } else {
+        exe_dir
+            .as_ref()
+            .map(|ed| ed.join("EclipseData"))
+            .unwrap_or_else(|| cwd.join("EclipseData"))
+    });
+
+    let mac_resources_dir = if is_macos {
+        exe_dir.as_ref().map(|ed| {
+            ed.parent()
+                .map(|p| p.join("Resources"))
+                .unwrap_or_else(|| ed.join("..").join("Resources"))
+        })
+    } else {
+        None
+    };
+
+    let mut static_candidates = vec![cwd.join("static")];
+    if let Some(ref ed) = exe_dir {
+        static_candidates.push(ed.join("static"));
+    }
+    if let Some(ref res) = mac_resources_dir {
+        static_candidates.push(res.join("static"));
+    }
+    static_candidates.push(cwd.join("..").join("static"));
+    static_candidates.push(cwd.join("..").join("..").join("static"));
+    let static_fallback = exe_dir
+        .as_ref()
+        .map(|ed| ed.join("static"))
+        .unwrap_or_else(|| cwd.join("static"));
+    let static_dir = clean_windows_path(resolve_existing_dir(&static_candidates, static_fallback));
+
+    let mut templates_candidates = vec![cwd.join("templates")];
+    if let Some(ref ed) = exe_dir {
+        templates_candidates.push(ed.join("templates"));
+    }
+    if let Some(ref res) = mac_resources_dir {
+        templates_candidates.push(res.join("templates"));
+    }
+    templates_candidates.push(cwd.join("..").join("templates"));
+    templates_candidates.push(cwd.join("..").join("..").join("templates"));
+    let templates_fallback = exe_dir
+        .as_ref()
+        .map(|ed| ed.join("templates"))
+        .unwrap_or_else(|| cwd.join("templates"));
+    let templates_dir =
+        clean_windows_path(resolve_existing_dir(&templates_candidates, templates_fallback));
+
+    ResolvedDefaults {
+        env_file,
+        app_support_dir: app_support_dir.map(clean_windows_path),
+        default_root,
+        static_dir,
+        templates_dir,
+    }
+}
+
 impl AppConfig {
     pub fn load(
         env_override: Option<PathBuf>,
@@ -622,22 +762,27 @@ impl AppConfig {
         port_override: Option<u16>,
         static_override: Option<PathBuf>,
     ) -> Result<Self, ConfigError> {
-        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        let cwd = clean_windows_path(std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
         let exe_dir = std::env::current_exe()
             .ok()
-            .and_then(|p| p.parent().map(PathBuf::from));
+            .and_then(|p| p.parent().map(|d| clean_windows_path(d.to_path_buf())));
+        let home_dir = current_home_dir().map(clean_windows_path);
+        let resolved = resolve_installed_paths(
+            &cwd,
+            exe_dir.as_deref(),
+            home_dir.as_deref(),
+            cfg!(target_os = "macos"),
+        );
 
-        let env_file = env_override.unwrap_or_else(|| {
-            let mut candidates = vec![cwd.join(".env")];
-            if let Some(ref ed) = exe_dir {
-                candidates.push(ed.join(".env"));
+        if env_override.is_none() {
+            if let Some(ref app_support) = resolved.app_support_dir {
+                if !app_support.exists() {
+                    fs::create_dir_all(app_support)?;
+                }
             }
-            candidates.push(cwd.join("..").join(".env"));
-            candidates
-                .into_iter()
-                .find(|p| p.is_file())
-                .unwrap_or_else(|| cwd.join(".env"))
-        });
+        }
+
+        let env_file = clean_windows_path(env_override.unwrap_or(resolved.env_file));
 
         let env_map = read_env_file(&env_file);
         let env_get = |key: &str| -> Option<String> {
@@ -647,19 +792,18 @@ impl AppConfig {
                 .or_else(|| std::env::var(key).ok())
         };
 
-        let raw_root = root_override.unwrap_or_else(|| {
+        let raw_root = clean_windows_path(root_override.unwrap_or_else(|| {
             let from_cfg = first_non_empty(&[env_get("ECLIPSE_ROOT"), env_get("LUMINA_ROOT")]);
             match from_cfg {
                 Some(p) => PathBuf::from(p),
-                None => cwd.join("EclipseData"),
+                None => resolved.default_root,
             }
-        });
+        }));
 
         if !raw_root.exists() {
             fs::create_dir_all(&raw_root)?;
         }
         let root_dir = clean_windows_path(fs::canonicalize(&raw_root).unwrap_or(raw_root));
-        let env_file = clean_windows_path(env_file);
 
         let system_dir = root_dir.join(".eclipse_system");
         let thumbs_dir = system_dir.join("thumbs");
@@ -670,26 +814,8 @@ impl AppConfig {
         }
         let db_path = system_dir.join("eclipse.db");
 
-        let static_dir = clean_windows_path(if let Some(ov) = static_override {
-            ov
-        } else {
-            let mut candidates = vec![cwd.join("static")];
-            if let Some(ref ed) = exe_dir {
-                candidates.push(ed.join("static"));
-            }
-            candidates.push(cwd.join("..").join("static"));
-            candidates.push(cwd.join("..").join("..").join("static"));
-            resolve_existing_dir(&candidates, cwd.join("static"))
-        });
-        let templates_dir = clean_windows_path({
-            let mut candidates = vec![cwd.join("templates")];
-            if let Some(ref ed) = exe_dir {
-                candidates.push(ed.join("templates"));
-            }
-            candidates.push(cwd.join("..").join("templates"));
-            candidates.push(cwd.join("..").join("..").join("templates"));
-            resolve_existing_dir(&candidates, cwd.join("templates"))
-        });
+        let static_dir = clean_windows_path(static_override.unwrap_or(resolved.static_dir));
+        let templates_dir = clean_windows_path(resolved.templates_dir);
 
         let admin_password = first_non_empty(&[
             env_get("ECLIPSE_PASSWORD"),
@@ -907,5 +1033,109 @@ mod tests {
             clean_windows_path(PathBuf::from(r"F:\Media\Library")),
             PathBuf::from(r"F:\Media\Library")
         );
+    }
+
+    #[test]
+    fn test_resolve_installed_paths_windows_installed_default() {
+        let base = std::env::temp_dir().join(format!("eclipse_paths_win_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let cwd = base.join("launch_cwd");
+        let exe_dir = base.join("ProgramFiles").join("EclipseMediaServer");
+        fs::create_dir_all(&cwd).unwrap();
+        fs::create_dir_all(exe_dir.join("static")).unwrap();
+        fs::create_dir_all(exe_dir.join("templates")).unwrap();
+
+        let resolved = resolve_installed_paths(&cwd, Some(&exe_dir), None, false);
+        assert_eq!(resolved.app_support_dir, None);
+        assert_eq!(resolved.env_file, clean_windows_path(exe_dir.join(".env")));
+        assert_eq!(
+            resolved.default_root,
+            clean_windows_path(exe_dir.join("EclipseData"))
+        );
+        assert_eq!(
+            resolved.static_dir,
+            clean_windows_path(exe_dir.join("static"))
+        );
+        assert_eq!(
+            resolved.templates_dir,
+            clean_windows_path(exe_dir.join("templates"))
+        );
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_resolve_installed_paths_windows_dev_cwd_env() {
+        let base = std::env::temp_dir().join(format!("eclipse_paths_dev_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let cwd = base.join("repo");
+        let exe_dir = cwd.join("target").join("debug");
+        fs::create_dir_all(&exe_dir).unwrap();
+        fs::create_dir_all(cwd.join("static")).unwrap();
+        fs::create_dir_all(cwd.join("templates")).unwrap();
+        fs::write(cwd.join(".env"), "SERVER_PORT=8000\n").unwrap();
+
+        let resolved = resolve_installed_paths(&cwd, Some(&exe_dir), None, false);
+        assert_eq!(resolved.env_file, clean_windows_path(cwd.join(".env")));
+        assert_eq!(
+            resolved.default_root,
+            clean_windows_path(exe_dir.join("EclipseData"))
+        );
+        assert_eq!(resolved.static_dir, clean_windows_path(cwd.join("static")));
+        assert_eq!(
+            resolved.templates_dir,
+            clean_windows_path(cwd.join("templates"))
+        );
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_resolve_installed_paths_macos_app_bundle() {
+        let base = std::env::temp_dir().join(format!("eclipse_paths_mac_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let cwd = base.join("root_cwd");
+        let home = base.join("Users").join("alice");
+        let app_contents = base
+            .join("Applications")
+            .join("EclipseMediaServer.app")
+            .join("Contents");
+        let exe_dir = app_contents.join("MacOS");
+        let resources_dir = app_contents.join("Resources");
+
+        fs::create_dir_all(&cwd).unwrap();
+        fs::create_dir_all(&home).unwrap();
+        fs::create_dir_all(&exe_dir).unwrap();
+        fs::create_dir_all(resources_dir.join("static")).unwrap();
+        fs::create_dir_all(resources_dir.join("templates")).unwrap();
+
+        let expected_support = home
+            .join("Library")
+            .join("Application Support")
+            .join("EclipseDrive");
+        let resolved = resolve_installed_paths(&cwd, Some(&exe_dir), Some(&home), true);
+
+        assert_eq!(
+            resolved.app_support_dir,
+            Some(clean_windows_path(expected_support.clone()))
+        );
+        assert_eq!(
+            resolved.env_file,
+            clean_windows_path(expected_support.join(".env"))
+        );
+        assert_eq!(
+            resolved.default_root,
+            clean_windows_path(home.join("EclipseDrive"))
+        );
+        assert_eq!(
+            resolved.static_dir,
+            clean_windows_path(resources_dir.join("static"))
+        );
+        assert_eq!(
+            resolved.templates_dir,
+            clean_windows_path(resources_dir.join("templates"))
+        );
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

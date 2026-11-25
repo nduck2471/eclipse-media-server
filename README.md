@@ -1,40 +1,109 @@
-# Eclipse Media Server — Standalone Rust Workspace
+<div align="center">
+  <img src="static/logo.png" width="96" height="96" alt="Eclipse Media Server Logo" />
+  <h1>Eclipse Media Server v1.0.0 — Rust Edition</h1>
+  <p><strong>Máy chủ đám mây cá nhân &amp; streaming Zero-Trust viết hoàn toàn bằng Rust — siêu nhẹ (~4.4–13 MB RAM ở chế độ nghỉ), khởi động tức thì, bảo mật đa lớp.</strong></p>
+  <p><em>High-performance, private, zero-trust media server powered by pure Rust (~4.4–13 MB idle RAM across tray &amp; HTTP server), featuring native desktop integration, WebP thumbnail acceleration, and automated Cloudflare tunneling.</em></p>
 
-Phiên bản viết lại hoàn chỉnh bằng Rust hoạt động độc lập tại `f:\EclipseMediaServer-Rust\`, sở hữu đầy đủ giao diện `static/`, `templates/`, cấu hình `.env`, `cloudflared.exe` và cơ sở dữ liệu `EclipseData\.eclipse_system\eclipse.db` / `thumbnails.db` riêng biệt (tách hoàn toàn khỏi bản Python).
+  <p>
+    <a href="https://github.com/nduck2471/eclipse-media-server-releases/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.0-blue.svg?style=flat-square" alt="Latest Release" /></a>
+    <img src="https://img.shields.io/badge/rust-workspace%20(4%20crates)-orange.svg?style=flat-square" alt="Rust Workspace" />
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-3b82f6.svg?style=flat-square" alt="Supported Platforms" />
+    <img src="https://img.shields.io/badge/architecture-x64%20%7C%20Apple%20Silicon-f59e0b.svg?style=flat-square" alt="Architecture" />
+    <img src="https://img.shields.io/badge/license-MIT-10b981.svg?style=flat-square" alt="License" />
+  </p>
+</div>
 
-## Kiến trúc Workspace (4 Crates)
-- [`crates/eclipse-core`](crates/eclipse-core): Nạp `.env` (`ECLIPSE_*` / `LUMINA_*`), SQLite WAL (9 bảng tương thích `eclipse.db`), Path Sandboxing, PBKDF2-HMAC-SHA256 (150.000 vòng), HMAC-SHA256, TOTP RFC 6238, AES-256-GCM + XOR-64K E2EE, `PinRateLimiter`, `TrustedDevice`, bản quyền HWID (`ECLPRO-*`), và `check_for_updates` (`version.json` + SHA-256).
-- [`crates/eclipse-media`](crates/eclipse-media): Engine `thumbnails.db` SQLite WAL BLOB store, sinh thumbnail WebP `sm` (360px) / `md` (1280px) bằng crate `image` + fallback `ffmpeg`, xóa EXIF/GPS khi share, streaming HTTP `206 Partial Content` theo chunk 512KB (`ReaderStream`), transcode MP4 qua `ffmpeg`, chuyển đổi `.srt` -> WebVTT, và đóng gói ZIP thư mục.
-- [`crates/eclipse-server`](crates/eclipse-server): Máy chủ HTTP `Axum + Tokio` với đầy đủ 63+ routes (`auth_system`, `files`, `media`, `shares`, `/control-center`), Dual-Domain Zero-Trust WAF middleware, quét đồng bộ file nền và dọn dẹp thùng rác/link hết hạn mỗi giờ.
-- [`crates/eclipse-desktop`](crates/eclipse-desktop): Bộ điều khiển Desktop Native thay thế `pywebview` bằng System Tray (`tray-icon` + `muda`), khóa đơn tiến trình (`Local\EclipseMediaServerTraySingleton` / `flock`), quản lý đường hầm `cloudflared` / `ngrok`, autostart Registry / LaunchAgent, mở Firewall LAN, và chế độ `--headless`.
+---
 
-## Lệnh kiểm thử & chạy độc lập
+## Tải bản cài đặt chính thức / Pre-built Downloads
+
+Tải trực tiếp bộ cài **Windows (`Setup.exe`)** và **macOS (`.dmg` cho Apple Silicon `arm64` & Intel `x86_64`)** tại trang Releases chính thức:
+
+- [**Eclipse Media Server Releases (Latest)**](https://github.com/nduck2471/eclipse-media-server-releases/releases/latest)
+
+Ứng dụng hỗ trợ **In-App Auto-Update** tự động kiểm tra `version.json`, xác thực checksum **SHA-256** và nâng cấp ngầm mượt mà (tự dọn các file runtime cũ nếu nâng cấp từ bản đóng gói trước đó, giữ nguyên `.env` và thư viện `EclipseData/`).
+
+---
+
+## Điểm nổi bật / Key Highlights
+
+- **Siêu nhẹ & Native (`~4.4–13 MB` Idle RAM)**: Viết bằng Rust (`Axum + Tokio + rusqlite + tao/tray-icon/wry`), biên dịch mã máy tối ưu dung lượng (`opt-level = "z"`, LTO, strip).
+- **Kiến trúc 4 Crates, 63+ HTTP Routes**: Đầy đủ API xác thực (`auth_system`), quản lý file (`files`), xử lý đa phương tiện (`media`), chia sẻ công khai (`shares`), và bảng điều khiển `/control-center`.
+- **Dual-Domain Zero-Trust WAF**: Tách biệt hoàn toàn miền quản trị (LAN / Private Tunnel) và miền chia sẻ ẩn danh (`PUBLIC_SHARE_DOMAIN` / Anonymous Quick Tunnel); tích hợp giới hạn tốc độ, chặn IP brute-force tự động, Geo-fencing, PBKDF2-HMAC-SHA256, TOTP 2FA và AES-256-GCM E2EE.
+- **Engine Media tốc độ cao**: Streaming `HTTP 206 Partial Content` theo chunk 512 KB, sinh thumbnail WebP 2 tầng (`sm` 360px / `md` 1280px) lưu trong `thumbnails.db`, xóa metadata EXIF/GPS khi chia sẻ, chuyển đổi `.srt` → WebVTT, transcode MP4 qua `ffmpeg` và tải thư mục dạng ZIP.
+- **Desktop Tray Native**: Khay hệ thống Win32 / macOS (`EclipseMediaServer`), khóa đơn tiến trình, điều khiển `cloudflared` / `ngrok`, autostart hệ thống, mở Firewall LAN và chế độ `--headless`.
+
+---
+
+## Kiến trúc Workspace / Workspace Layout
+
+```text
+EclipseMediaServer-Rust/
+├── crates/
+│   ├── eclipse-core/      # Cấu hình .env, SQLite WAL (eclipse.db), Path Sandboxing, PBKDF2/HMAC/TOTP/E2EE, Updater
+│   ├── eclipse-media/     # Engine thumbnails.db (WebP sm/md), EXIF strip, HTTP 206 stream, ffmpeg, SRT->VTT, ZIP
+│   ├── eclipse-server/    # Axum + Tokio HTTP server (63+ routes), Dual-Domain Zero-Trust WAF, background tasks
+│   └── eclipse-desktop/   # Native System Tray, Control Center, Tunnel manager (cloudflared/ngrok), --headless
+├── static/                # Web Control Center, Media SPA, PWA manifest/sw.js, offline CSS/fonts/icons
+├── templates/             # control_center.html & share_studio.html
+├── installer.iss          # Inno Setup 6 script cho Windows Setup .exe (auto-relaunch & nâng cấp sạch)
+├── .github/workflows/
+│   └── release.yml        # CI/CD build & release Windows x64 + macOS arm64/amd64 + version.json SHA-256
+├── Cargo.toml             # Workspace manifest (4 crates)
+└── .env.example           # Mẫu cấu hình môi trường
+```
+
+---
+
+## Build từ mã nguồn / Build from Source
+
+### Yêu cầu / Prerequisites
+- [Rust toolchain](https://rustup.rs/) (`stable`)
+- `ffmpeg` (tùy chọn tại runtime để transcode video / fallback thumbnail video)
+- `cloudflared` (tùy chọn để mở Cloudflare Quick Tunnel)
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) (chỉ cần trên Windows nếu muốn đóng gói file `Setup.exe`)
+
+### Chạy kiểm thử & biên dịch / Test & Build
+
+```bash
+# 1. Clone repository
+git clone https://github.com/nduck2471/eclipse-media-server.git
+cd eclipse-media-server
+
+# 2. Chạy toàn bộ unit & integration tests
+cargo test --workspace
+
+# 3. Build bản Release tối ưu dung lượng (LTO + opt-level="z" + strip)
+cargo build --release --workspace
+```
+
+> [!TIP]
+> Trên PowerShell (Windows), có thể bật kiểm tra nghiêm ngặt cảnh báo biên dịch:
+> ```powershell
+> $env:RUSTFLAGS="-D warnings"
+> cargo test --workspace
+> cargo build --release --workspace
+> ```
+
+### Chạy trực tiếp / Run Locally
 
 ```powershell
-Set-Location f:\EclipseMediaServer-Rust
-
-# 1. Chạy toàn bộ unit & integration tests (45 tests, -D warnings)
-$env:RUSTFLAGS="-D warnings"; cargo test --workspace
-
-# 2. Build bản Release tối ưu dung lượng (LTO + opt-level="z" + strip)
-cargo build --release --workspace
-
-# 3. Chạy máy chủ HTTP độc lập (tự dùng ./.env, ./static, ./templates, ./EclipseData)
+# Chạy máy chủ HTTP độc lập (sử dụng ./.env, ./static, ./templates, ./EclipseData)
 .\target\release\eclipse-server.exe
 
-# 4. Chạy Desktop Tray App (hoặc --headless / --minimized)
+# Hoặc chạy ứng dụng Desktop System Tray (hỗ trợ --minimized, --headless, --no-tunnel, --open-control-center)
 .\target\release\eclipse-desktop.exe
 ```
 
-## Tùy chọn CLI (`eclipse-desktop` / `eclipse-server`)
-- `--port <PORT>`: Cổng HTTP lắng nghe (mặc định đọc từ `SERVER_PORT` trong `.env` hoặc `8000`).
+**Tùy chọn CLI phổ biến (`eclipse-desktop` / `eclipse-server`):**
+- `--port <PORT>`: Cổng HTTP lắng nghe (mặc định theo `SERVER_PORT` trong `.env` hoặc `8000`).
 - `--root <PATH>`: Thư mục lưu trữ Media gốc (`ECLIPSE_ROOT`).
 - `--env <PATH>`: Đường dẫn tới file cấu hình `.env`.
 - `--static-dir <PATH>`: Đường dẫn tới thư mục tĩnh (`static/`).
-- `--minimized` (`eclipse-desktop`): Chạy thu nhỏ dưới System Tray, không tự mở Control Center.
-- `--headless` (`eclipse-desktop`): Chạy chế độ không giao diện khay hệ thống (dùng cho server/CI).
-- `--open-control-center` (`eclipse-desktop`): Tự mở `/control-center` khi khởi động.
-- `--no-tunnel` (`eclipse-desktop`): Không tự khởi chạy tiến trình `cloudflared` / `ngrok`.
+- `--minimized` / `--headless` / `--open-control-center` / `--no-tunnel` (trên `eclipse-desktop`).
 
-## CI / CD Đa nền tảng
-Workflow [`.github/workflows/rust-release.yml`](.github/workflows/rust-release.yml) tự động test toàn workspace, build release cho `win32-x64`, `darwin-arm64`, và `darwin-amd64` (`MACOSX_DEPLOYMENT_TARGET=11.0`), đóng gói kèm `static/` + `templates/` và xuất file `version.json` kèm mã băm SHA-256 cho cơ chế Auto-Update.
+---
+
+## Giấy phép / License
+
+Phân phối theo giấy phép [MIT License](LICENSE).

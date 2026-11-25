@@ -1,0 +1,356 @@
+name: Build & Release Eclipse Media Server (Windows & macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to stamp & release (e.g. 1.0.0)"
+        required: false
+        default: "1.0.0"
+      publish_release:
+        description: "Publish to GitHub Releases (enables In-App Auto-Update)"
+        type: boolean
+        required: false
+        default: true
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      should_release: ${{ steps.meta.outputs.should_release }}
+    steps:
+      - name: Determine release version & tag
+        id: meta
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            RAW_TAG="${{ github.ref_name }}"
+            VER="${RAW_TAG#v}"
+            REL="true"
+          else
+            VER="${{ inputs.version || '1.0.0' }}"
+            VER="${VER#v}"
+            RAW_TAG="v${VER}"
+            REL="${{ inputs.publish_release }}"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${RAW_TAG}" >> "$GITHUB_OUTPUT"
+          echo "should_release=${REL}" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-x86_64-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml') }}
+
+      - name: Stamp version in Cargo.toml & config.rs
+        shell: pwsh
+        env:
+          APP_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ver = $env:APP_BUILD_VERSION
+          $cargoTxt = Get-Content Cargo.toml -Raw
+          $cargoTxt = [regex]::Replace($cargoTxt, '(?m)^(\[workspace\.package\]\r?\n)version = "[^"]+"', "`${1}version = `"$ver`"")
+          Set-Content Cargo.toml $cargoTxt -Encoding UTF8 -NoNewline
+
+          $cfgPath = "crates/eclipse-core/src/config.rs"
+          $cfgTxt = Get-Content $cfgPath -Raw
+          $cfgTxt = [regex]::Replace($cfgTxt, 'APP_VERSION:\s*&str\s*=\s*"[^"]+"', "APP_VERSION: &str = `"$ver`"")
+          Set-Content $cfgPath $cfgTxt -Encoding UTF8 -NoNewline
+
+      - name: Run workspace unit & integration tests
+        shell: pwsh
+        run: |
+          $env:RUSTFLAGS = "-D warnings"
+          cargo test --workspace
+
+      - name: Build release binaries (eclipse-desktop & eclipse-server)
+        shell: pwsh
+        run: |
+          $env:RUSTFLAGS = "-D warnings"
+          cargo build --release -p eclipse-desktop -p eclipse-server
+
+      - name: Download Windows cloudflared.exe
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile "cloudflared.exe"
+
+      - name: Stage dist\EclipseMediaServer & Build Windows Setup .exe (Inno Setup)
+        shell: pwsh
+        env:
+          APP_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ver = $env:APP_BUILD_VERSION
+          $stage = "dist\EclipseMediaServer"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          Copy-Item "target\release\eclipse-desktop.exe" "$stage\EclipseMediaServer.exe"
+          Copy-Item "target\release\eclipse-server.exe" "$stage\eclipse-server.exe"
+          Copy-Item "cloudflared.exe" "$stage\cloudflared.exe"
+          Copy-Item -Recurse "static" "$stage\static"
+          Copy-Item -Recurse "templates" "$stage\templates"
+          if (Test-Path ".env.example") {
+            Copy-Item ".env.example" "$stage\.env.example"
+          }
+
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$ver" installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC.exe failed with exit code $LASTEXITCODE" }
+
+          $setupPath = "dist\EclipseMediaServer-Setup-v$ver.exe"
+          if (-not (Test-Path $setupPath)) { throw "Missing $setupPath" }
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/EclipseMediaServer-Setup-v*.exe
+          retention-days: 30
+
+  build-macos:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            arch: amd64
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain (${{ matrix.target }})
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo registry & build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-${{ matrix.runner }}-cargo-${{ matrix.target }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml') }}
+
+      - name: Stamp version in Cargo.toml & config.rs
+        env:
+          APP_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+
+          v = os.environ["APP_BUILD_VERSION"]
+
+          cargo = Path("Cargo.toml")
+          cargo_txt = re.sub(
+              r'(?m)^(\[workspace\.package\]\r?\n)version = "[^"]+"',
+              rf'\g<1>version = "{v}"',
+              cargo.read_text(encoding="utf-8"),
+          )
+          cargo.write_text(cargo_txt, encoding="utf-8")
+
+          cfg = Path("crates/eclipse-core/src/config.rs")
+          cfg_txt = re.sub(
+              r'APP_VERSION:\s*&str\s*=\s*"[^"]+"',
+              f'APP_VERSION: &str = "{v}"',
+              cfg.read_text(encoding="utf-8"),
+          )
+          cfg.write_text(cfg_txt, encoding="utf-8")
+          PY
+
+      - name: Build release binaries (${{ matrix.target }})
+        run: cargo build --release --target ${{ matrix.target }} -p eclipse-desktop -p eclipse-server
+
+      - name: Download macOS cloudflared binary (${{ matrix.arch }})
+        run: |
+          curl -fL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-${{ matrix.arch }}.tgz" -o cloudflared.tgz
+          tar -xzf cloudflared.tgz
+          rm -f cloudflared.tgz
+          chmod +x cloudflared
+          ./cloudflared --version || true
+
+      - name: Stage EclipseMediaServer.app, sign & package ZIP/DMG (${{ matrix.arch }})
+        env:
+          VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          APP_DIR="dist/EclipseMediaServer.app"
+          rm -rf "${APP_DIR}"
+          mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
+
+          cp "target/${{ matrix.target }}/release/eclipse-desktop" "${APP_DIR}/Contents/MacOS/EclipseMediaServer"
+          cp "target/${{ matrix.target }}/release/eclipse-server" "${APP_DIR}/Contents/MacOS/eclipse-server"
+          cp cloudflared "${APP_DIR}/Contents/MacOS/cloudflared"
+          chmod +x "${APP_DIR}/Contents/MacOS/EclipseMediaServer" "${APP_DIR}/Contents/MacOS/eclipse-server" "${APP_DIR}/Contents/MacOS/cloudflared"
+
+          cp -R static "${APP_DIR}/Contents/Resources/static"
+          cp -R templates "${APP_DIR}/Contents/Resources/templates"
+
+          ICNS_PATH="$(find static -name eclipse_app.icns -print -quit || true)"
+          if [ -z "${ICNS_PATH}" ] && [ -f eclipse_app.icns ]; then
+            ICNS_PATH="eclipse_app.icns"
+          fi
+          if [ -n "${ICNS_PATH}" ]; then
+            cp "${ICNS_PATH}" "${APP_DIR}/Contents/Resources/eclipse_app.icns"
+          fi
+
+          cat > "${APP_DIR}/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key>
+            <string>EclipseMediaServer</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.eclipse.mediaserver</string>
+            <key>CFBundleName</key>
+            <string>Eclipse Media Server</string>
+            <key>CFBundleDisplayName</key>
+            <string>Eclipse Media Server</string>
+            <key>CFBundleShortVersionString</key>
+            <string>${VER}</string>
+            <key>CFBundleVersion</key>
+            <string>${VER}</string>
+            <key>CFBundleIconFile</key>
+            <string>eclipse_app</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+            <key>LSMinimumSystemVersion</key>
+            <string>11.0</string>
+            <key>LSUIElement</key>
+            <false/>
+          </dict>
+          </plist>
+          EOF
+
+          codesign --force --deep -s - "${APP_DIR}"
+          ditto -c -k --sequesterRsrc --keepParent "${APP_DIR}" "EclipseMediaServer-macOS-${{ matrix.arch }}-v${VER}.zip"
+          hdiutil create -volname "Eclipse Media Server" -srcfolder "${APP_DIR}" -ov -format UDZO "EclipseMediaServer-macOS-${{ matrix.arch }}-v${VER}.dmg"
+
+      - name: Upload macOS Artifacts (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: |
+            EclipseMediaServer-macOS-${{ matrix.arch }}-v*.zip
+            EclipseMediaServer-macOS-${{ matrix.arch }}-v*.dmg
+          retention-days: 30
+
+  publish-release:
+    needs: [prepare, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all OS build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Generate version.json with SHA-256 checksums for In-App Auto-Updater
+        env:
+          VER: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          TARGET_REPO: ${{ secrets.RELEASE_PAT != '' && 'nduck2471/eclipse-media-server-releases' || github.repository }}
+        run: |
+          python3 -c "
+          import hashlib, json, os
+          from pathlib import Path
+
+          ver = os.environ['VER']
+          tag = os.environ['TAG']
+          repo = os.environ['TARGET_REPO']
+          assets_dir = Path('release_assets')
+          base_dl = f'https://github.com/{repo}/releases/download/{tag}'
+
+          def sha256_of(p: Path) -> str:
+              h = hashlib.sha256()
+              with open(p, 'rb') as f:
+                  for chunk in iter(lambda: f.read(131072), b''):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          platforms = {}
+          win_exes = list(assets_dir.glob('*Setup*.exe'))
+          if win_exes:
+              f = win_exes[0]
+              platforms['win32-x64'] = {'name': f.name, 'url': f'{base_dl}/{f.name}', 'sha256': sha256_of(f)}
+
+          for arch in ('arm64', 'amd64'):
+              zips = list(assets_dir.glob(f'*macOS-{arch}*.zip'))
+              if zips:
+                  f = zips[0]
+                  platforms[f'darwin-{arch}'] = {'name': f.name, 'url': f'{base_dl}/{f.name}', 'sha256': sha256_of(f)}
+
+          manifest = {
+              'name': 'Eclipse Media Server',
+              'version': ver,
+              'tag': tag,
+              'html_url': f'https://github.com/{repo}/releases/tag/{tag}',
+              'notes': f'Eclipse Media Server v{ver} — Rust Edition (Windows Setup .exe + macOS Apple Silicon & Intel)',
+              'platforms': platforms,
+          }
+          out = assets_dir / 'version.json'
+          out.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding='utf-8')
+          print(out.read_text(encoding='utf-8'))
+          "
+
+      - name: Upload combined release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EclipseMediaServer-Release-v${{ needs.prepare.outputs.version }}
+          path: release_assets/*
+          retention-days: 30
+
+      - name: Delete existing release and tag before publishing Rust edition
+        if: ${{ needs.prepare.outputs.should_release == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          TARGET_REPO: ${{ secrets.RELEASE_PAT != '' && 'nduck2471/eclipse-media-server-releases' || github.repository }}
+        run: gh release delete "$TAG" -R "$TARGET_REPO" --cleanup-tag -y || true
+
+      - name: Publish GitHub Release
+        if: ${{ needs.prepare.outputs.should_release == 'true' }}
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
+        with:
+          repository: ${{ secrets.RELEASE_PAT != '' && 'nduck2471/eclipse-media-server-releases' || github.repository }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: "Eclipse Media Server ${{ needs.prepare.outputs.tag }}"
+          generate_release_notes: true
+          files: release_assets/*
