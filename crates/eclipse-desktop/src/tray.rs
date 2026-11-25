@@ -1,18 +1,18 @@
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use eclipse_core::config::{APP_NAME, APP_VERSION};
 use eclipse_core::updater::check_for_updates;
 use tokio::runtime::Handle;
 use tokio::sync::watch;
-use tracing::{error, info, warn};
-use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-use tray_icon::{Icon, TrayIconBuilder};
+use tracing::{info, warn};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuId, MenuItem, PredefinedMenuItem};
+use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 use crate::os_integration::{
     is_autostart_enabled, open_folder_in_explorer, open_url_in_browser, set_autostart_enabled,
 };
 
+#[derive(Clone)]
 pub struct TrayConfig {
     pub port: u16,
     pub root_dir: PathBuf,
@@ -66,13 +66,22 @@ pub fn generate_fallback_eclipse_rgba(size: u32) -> Vec<u8> {
     rgba
 }
 
-/// Loads the tray icon from `eclipse_logo.png` or `eclipse_running.ico`, falling back to generated RGBA.
-pub fn load_tray_icon(static_dir: &Path) -> Result<Icon, String> {
+/// Loads raw RGBA pixels `(rgba_bytes, width, height)` from icon candidates or falls back to procedural icon.
+pub fn load_icon_rgba(static_dir: &Path, prefer_app_icon: bool) -> (Vec<u8>, u32, u32) {
     let icon_dir = static_dir.join("icons");
-    let candidates = [
-        icon_dir.join("eclipse_logo.png"),
-        icon_dir.join("eclipse_running.ico"),
-    ];
+    let candidates = if prefer_app_icon {
+        [
+            icon_dir.join("eclipse_app.ico"),
+            icon_dir.join("eclipse_logo.png"),
+            icon_dir.join("eclipse_running.ico"),
+        ]
+    } else {
+        [
+            icon_dir.join("eclipse_logo.png"),
+            icon_dir.join("eclipse_running.ico"),
+            icon_dir.join("eclipse_app.ico"),
+        ]
+    };
 
     for path in &candidates {
         if path.is_file() {
@@ -80,78 +89,34 @@ pub fn load_tray_icon(static_dir: &Path) -> Result<Icon, String> {
                 let rgba_img = img.to_rgba8();
                 let (w, h) = rgba_img.dimensions();
                 if w > 0 && h > 0 {
-                    if let Ok(icon) = Icon::from_rgba(rgba_img.into_raw(), w, h) {
-                        return Ok(icon);
-                    }
+                    return (rgba_img.into_raw(), w, h);
                 }
             }
         }
     }
 
     let size = 64u32;
-    let fallback = generate_fallback_eclipse_rgba(size);
-    Icon::from_rgba(fallback, size, size)
-        .map_err(|e| format!("Failed to construct fallback tray icon: {e}"))
+    (generate_fallback_eclipse_rgba(size), size, size)
 }
 
-#[cfg(target_os = "windows")]
-fn pump_win32_messages() {
-    use std::ffi::c_void;
-
-    #[repr(C)]
-    #[derive(Default)]
-    struct Point {
-        x: i32,
-        y: i32,
-    }
-
-    #[repr(C)]
-    #[derive(Default)]
-    struct Msg {
-        hwnd: *mut c_void,
-        message: u32,
-        w_param: usize,
-        l_param: isize,
-        time: u32,
-        pt: Point,
-        l_private: u32,
-    }
-
-    const PM_REMOVE: u32 = 0x0001;
-
-    #[link(name = "user32")]
-    extern "system" {
-        fn PeekMessageW(
-            lp_msg: *mut Msg,
-            h_wnd: *mut c_void,
-            w_msg_filter_min: u32,
-            w_msg_filter_max: u32,
-            w_remove_msg: u32,
-        ) -> i32;
-        fn TranslateMessage(lp_msg: *const Msg) -> i32;
-        fn DispatchMessageW(lp_msg: *const Msg) -> isize;
-    }
-
-    unsafe {
-        let mut msg = Msg::default();
-        while PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
-            let _ = TranslateMessage(&msg);
-            let _ = DispatchMessageW(&msg);
-        }
-    }
+/// Loads the tray icon from `eclipse_logo.png` or `eclipse_running.ico`, falling back to generated RGBA.
+pub fn load_tray_icon(static_dir: &Path) -> Result<Icon, String> {
+    let (rgba, w, h) = load_icon_rgba(static_dir, false);
+    Icon::from_rgba(rgba, w, h)
+        .map_err(|e| format!("Failed to construct tray icon: {e}"))
 }
 
-struct TrayMenuHandles {
-    menu: Menu,
-    open_web_item: MenuItem,
-    open_cc_item: MenuItem,
-    open_root_item: MenuItem,
-    autostart_item: CheckMenuItem,
-    check_update_item: MenuItem,
-    quit_item: MenuItem,
+pub struct TrayMenuHandles {
+    pub menu: Menu,
+    pub open_web_item: MenuItem,
+    pub open_cc_item: MenuItem,
+    pub open_root_item: MenuItem,
+    pub autostart_item: CheckMenuItem,
+    pub check_update_item: MenuItem,
+    pub quit_item: MenuItem,
 }
 
-fn build_tray_menu() -> Result<TrayMenuHandles, String> {
+pub fn build_tray_menu() -> Result<TrayMenuHandles, String> {
     let menu = Menu::new();
     let header_label = format!("{APP_NAME} v{APP_VERSION}");
     let header_item = MenuItem::new(header_label, false, None);
@@ -188,102 +153,75 @@ fn build_tray_menu() -> Result<TrayMenuHandles, String> {
     })
 }
 
-fn handle_menu_event(
-    event_id: &tray_icon::menu::MenuId,
+pub fn build_tray_icon(cfg: &TrayConfig, handles: &TrayMenuHandles) -> Result<TrayIcon, String> {
+    let icon = load_tray_icon(&cfg.static_dir)?;
+    TrayIconBuilder::new()
+        .with_menu(Box::new(handles.menu.clone()))
+        .with_tooltip(format!("{APP_NAME} v{APP_VERSION} (:{})", cfg.port))
+        .with_icon(icon)
+        .build()
+        .map_err(|e| format!("Unable to initialize native tray icon: {e}"))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayMenuAction {
+    None,
+    ShowControlCenter,
+    CheckUpdates,
+    Quit,
+}
+
+pub fn handle_tray_menu_event(
+    event_id: &MenuId,
     handles: &TrayMenuHandles,
-    cfg: &TrayConfig,
-    shutdown_tx: &watch::Sender<bool>,
-    rt_handle: &Handle,
-) -> bool {
+    port: u16,
+    root_dir: &Path,
+    exe_path: &Path,
+) -> TrayMenuAction {
     if *event_id == *handles.open_web_item.id() {
-        let url = format!("http://127.0.0.1:{}/", cfg.port);
+        let url = format!("http://127.0.0.1:{port}/");
         if let Err(e) = open_url_in_browser(&url) {
             warn!("Failed to open Web UI: {e}");
         }
     } else if *event_id == *handles.open_cc_item.id() {
-        let url = format!("http://127.0.0.1:{}/control-center", cfg.port);
-        if let Err(e) = open_url_in_browser(&url) {
-            warn!("Failed to open Control Center: {e}");
-        }
+        return TrayMenuAction::ShowControlCenter;
     } else if *event_id == *handles.open_root_item.id() {
-        if let Err(e) = open_folder_in_explorer(&cfg.root_dir) {
+        if let Err(e) = open_folder_in_explorer(root_dir) {
             warn!("Failed to open root folder: {e}");
         }
     } else if *event_id == *handles.autostart_item.id() {
         let checked = handles.autostart_item.is_checked();
-        if let Err(e) = set_autostart_enabled(checked, &cfg.exe_path) {
+        if let Err(e) = set_autostart_enabled(checked, exe_path) {
             warn!("Failed to update auto-start setting: {e}");
             handles.autostart_item.set_checked(!checked);
         } else {
             info!("Auto-start on login set to {checked}");
         }
     } else if *event_id == *handles.check_update_item.id() {
-        rt_handle.spawn(async {
-            let info = check_for_updates(None, None).await;
-            if !info.error.is_empty() {
-                warn!("Update check error: {}", info.error);
-            } else if info.update_available {
-                info!(
-                    "New Eclipse update available: v{} (current v{}) -> {}",
-                    info.latest_version, info.current_version, info.html_url
-                );
-                let _ = open_url_in_browser(&info.html_url);
-            } else {
-                info!("Eclipse Media Server is up to date (v{})", info.current_version);
-            }
-        });
+        return TrayMenuAction::CheckUpdates;
     } else if *event_id == *handles.quit_item.id() {
         info!("Quit requested from system tray menu");
-        let _ = shutdown_tx.send(true);
-        return true;
+        return TrayMenuAction::Quit;
     }
-    false
+    TrayMenuAction::None
 }
 
-/// Runs the native system tray event loop on the calling thread until shutdown is signaled.
-pub fn run_tray_loop(
-    cfg: TrayConfig,
-    shutdown_tx: watch::Sender<bool>,
-    shutdown_rx: watch::Receiver<bool>,
-    rt_handle: Handle,
-) -> Result<(), String> {
-    let handles = build_tray_menu()?;
-    let icon = load_tray_icon(&cfg.static_dir)?;
-
-    let tray_result = TrayIconBuilder::new()
-        .with_menu(Box::new(handles.menu.clone()))
-        .with_tooltip(format!("{APP_NAME} v{APP_VERSION} (:{})", cfg.port))
-        .with_icon(icon)
-        .build();
-
-    let _tray_icon = match tray_result {
-        Ok(tray) => tray,
-        Err(e) => {
-            error!("Unable to initialize native tray icon ({e}); falling back to headless loop");
-            rt_handle.block_on(run_headless_loop(shutdown_rx, shutdown_tx));
-            return Ok(());
+/// Triggers a standalone background update check (used if needed outside the controller).
+pub fn spawn_standalone_update_check(rt_handle: &Handle) {
+    rt_handle.spawn(async {
+        let info = check_for_updates(None, None).await;
+        if !info.error.is_empty() {
+            warn!("Update check error: {}", info.error);
+        } else if info.update_available {
+            info!(
+                "New Eclipse update available: v{} (current v{}) -> {}",
+                info.latest_version, info.current_version, info.html_url
+            );
+            let _ = open_url_in_browser(&info.html_url);
+        } else {
+            info!("Eclipse Media Server is up to date (v{})", info.current_version);
         }
-    };
-
-    let menu_rx = MenuEvent::receiver();
-    loop {
-        if *shutdown_rx.borrow() {
-            break;
-        }
-
-        #[cfg(target_os = "windows")]
-        pump_win32_messages();
-
-        while let Ok(ev) = menu_rx.try_recv() {
-            if handle_menu_event(&ev.id, &handles, &cfg, &shutdown_tx, &rt_handle) {
-                return Ok(());
-            }
-        }
-
-        std::thread::sleep(Duration::from_millis(50));
-    }
-
-    Ok(())
+    });
 }
 
 /// Runs a headless lifecycle wait loop listening for `Ctrl+C` or shutdown watch signals.

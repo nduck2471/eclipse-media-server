@@ -44,6 +44,8 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 bytes = "1"
 tray-icon = "0.19"
 muda = "0.15"
+tao = "0.30"
+wry = "0.47"
 
 [profile.release]
 opt-level = "z"

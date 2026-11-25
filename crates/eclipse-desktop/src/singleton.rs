@@ -24,11 +24,14 @@ impl std::error::Error for SingletonError {}
 mod imp {
     use super::*;
     use std::ffi::c_void;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
 
     const ERROR_ALREADY_EXISTS: u32 = 183;
-    const WM_USER: u32 = 0x0400;
-    const WM_TRAYICON: u32 = WM_USER + 20;
-    const WM_LBUTTONUP: isize = 0x0202;
+    const EVENT_MODIFY_STATE: u32 = 0x0002;
+    const WAIT_OBJECT_0: u32 = 0;
+    const SW_RESTORE: i32 = 9;
+    const SHOW_EVENT_NAME: &str = "Local\\EclipseMediaServerShowWindowEvent";
 
     #[link(name = "kernel32")]
     extern "system" {
@@ -39,12 +42,26 @@ mod imp {
         ) -> *mut c_void;
         fn GetLastError() -> u32;
         fn CloseHandle(h_object: *mut c_void) -> i32;
+        fn CreateEventW(
+            lp_event_attributes: *const c_void,
+            b_manual_reset: i32,
+            b_initial_state: i32,
+            lp_name: *const u16,
+        ) -> *mut c_void;
+        fn OpenEventW(
+            dw_desired_access: u32,
+            b_inherit_handle: i32,
+            lp_name: *const u16,
+        ) -> *mut c_void;
+        fn SetEvent(h_event: *mut c_void) -> i32;
+        fn WaitForSingleObject(h_handle: *mut c_void, dw_milliseconds: u32) -> u32;
     }
 
     #[link(name = "user32")]
     extern "system" {
         fn FindWindowW(lp_class_name: *const u16, lp_window_name: *const u16) -> *mut c_void;
-        fn PostMessageW(h_wnd: *mut c_void, msg: u32, w_param: usize, l_param: isize) -> i32;
+        fn ShowWindow(h_wnd: *mut c_void, n_cmd_show: i32) -> i32;
+        fn SetForegroundWindow(h_wnd: *mut c_void) -> i32;
     }
 
     fn to_wide_null(s: &str) -> Vec<u16> {
@@ -90,14 +107,42 @@ mod imp {
     }
 
     pub fn bring_existing_to_front() {
-        let class_w = to_wide_null("EclipseMediaServerTrayWnd");
-        let title_w = to_wide_null("EclipseTrayWindow");
+        let ev_name = to_wide_null(SHOW_EVENT_NAME);
         unsafe {
-            let hwnd = FindWindowW(class_w.as_ptr(), title_w.as_ptr());
+            let ev = OpenEventW(EVENT_MODIFY_STATE, 0, ev_name.as_ptr());
+            if !ev.is_null() {
+                let _ = SetEvent(ev);
+                let _ = CloseHandle(ev);
+            }
+            let title_w = to_wide_null("Eclipse Media Server — Control Center");
+            let hwnd = FindWindowW(std::ptr::null(), title_w.as_ptr());
             if !hwnd.is_null() {
-                let _ = PostMessageW(hwnd, WM_TRAYICON, 1, WM_LBUTTONUP);
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+                let _ = SetForegroundWindow(hwnd);
             }
         }
+    }
+
+    pub fn spawn_wake_signal_listener<F>(stop_flag: Arc<AtomicBool>, on_wake: F)
+    where
+        F: Fn() + Send + 'static,
+    {
+        std::thread::spawn(move || {
+            let ev_name = to_wide_null(SHOW_EVENT_NAME);
+            let handle = unsafe { CreateEventW(std::ptr::null(), 0, 0, ev_name.as_ptr()) };
+            if handle.is_null() {
+                return;
+            }
+            while !stop_flag.load(Ordering::Relaxed) {
+                let rc = unsafe { WaitForSingleObject(handle, 400) };
+                if rc == WAIT_OBJECT_0 && !stop_flag.load(Ordering::Relaxed) {
+                    on_wake();
+                }
+            }
+            unsafe {
+                let _ = CloseHandle(handle);
+            }
+        });
     }
 }
 
@@ -106,6 +151,9 @@ mod imp {
     use super::*;
     use std::fs::{self, File, OpenOptions};
     use std::os::unix::io::AsRawFd;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
 
     const LOCK_EX: i32 = 2;
     const LOCK_NB: i32 = 4;
@@ -169,9 +217,25 @@ mod imp {
         }
         let _ = fs::write(sig, "1");
     }
+
+    pub fn spawn_wake_signal_listener<F>(stop_flag: Arc<AtomicBool>, on_wake: F)
+    where
+        F: Fn() + Send + 'static,
+    {
+        std::thread::spawn(move || {
+            let sig = signal_file_path();
+            while !stop_flag.load(Ordering::Relaxed) {
+                if sig.exists() {
+                    let _ = fs::remove_file(&sig);
+                    on_wake();
+                }
+                std::thread::sleep(Duration::from_millis(400));
+            }
+        });
+    }
 }
 
-pub use imp::{acquire_singleton, bring_existing_to_front, SingletonGuard};
+pub use imp::{acquire_singleton, bring_existing_to_front, spawn_wake_signal_listener, SingletonGuard};
 
 /// Returns the platform wake-signal path on Unix, or `None` on Windows.
 pub fn unix_signal_file_path() -> Option<PathBuf> {

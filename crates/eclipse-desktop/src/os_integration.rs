@@ -422,7 +422,7 @@ pub fn create_desktop_shortcut(target_exe: &Path) -> Result<(), String> {
 
         let out = cmd
             .output()
-            .map_err(|e| format!("Failed to execute PowerShell shortcut script: {e}"))?;
+            .map_err(|e| format!("Failed to create shortcut: {e}"))?;
         if out.status.success() && shortcut_path.exists() {
             Ok(())
         } else {
@@ -489,6 +489,266 @@ pub fn create_desktop_shortcut(target_exe: &Path) -> Result<(), String> {
         std::fs::write(&entry, body)
             .map_err(|e| format!("Failed to write .desktop shortcut: {e}"))?;
         Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+pub struct DiskStats {
+    pub used_gb: f64,
+    pub total_gb: f64,
+    pub free_gb: f64,
+    pub pct: f64,
+}
+
+fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+fn round1(v: f64) -> f64 {
+    (v * 10.0).round() / 10.0
+}
+
+/// Computes used, total, free GB and usage percentage for the volume backing `path`.
+pub fn disk_usage_stats(path: &Path) -> DiskStats {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetDiskFreeSpaceExW(
+                lp_directory_name: *const u16,
+                lp_free_bytes_available_to_caller: *mut u64,
+                lp_total_number_of_bytes: *mut u64,
+                lp_total_number_of_free_bytes: *mut u64,
+            ) -> i32;
+        }
+        let target = if path.exists() {
+            path
+        } else {
+            path.parent().unwrap_or(path)
+        };
+        let wide: Vec<u16> = target
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let (mut avail, mut total, mut free) = (0u64, 0u64, 0u64);
+        let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut avail, &mut total, &mut free) };
+        if ok != 0 && total > 0 {
+            let gb = 1024.0 * 1024.0 * 1024.0;
+            let total_gb = round2(total as f64 / gb);
+            let free_gb = round2(free as f64 / gb);
+            let used_gb = round2((total.saturating_sub(free)) as f64 / gb);
+            let pct = round1((used_gb / total_gb) * 100.0);
+            return DiskStats {
+                used_gb,
+                total_gb,
+                free_gb,
+                pct,
+            };
+        }
+        DiskStats {
+            used_gb: 0.0,
+            total_gb: 0.0,
+            free_gb: 0.0,
+            pct: 0.0,
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let target = if path.exists() {
+            path
+        } else {
+            path.parent().unwrap_or_else(|| Path::new("/"))
+        };
+        if let Ok(out) = Command::new("df").arg("-Pk").arg(target).output() {
+            if out.status.success() {
+                let txt = String::from_utf8_lossy(&out.stdout);
+                if let Some(line) = txt.lines().nth(1) {
+                    let cols: Vec<&str> = line.split_whitespace().collect();
+                    if cols.len() >= 4 {
+                        let total_kb = cols[1].parse::<u64>().unwrap_or(0);
+                        let used_kb = cols[2].parse::<u64>().unwrap_or(0);
+                        let avail_kb = cols[3].parse::<u64>().unwrap_or(0);
+                        if total_kb > 0 {
+                            let kb_per_gb = 1024.0 * 1024.0;
+                            let total_gb = round2(total_kb as f64 / kb_per_gb);
+                            let free_gb = round2(avail_kb as f64 / kb_per_gb);
+                            let used_gb = round2(used_kb as f64 / kb_per_gb);
+                            let pct = round1((used_gb / total_gb) * 100.0);
+                            return DiskStats {
+                                used_gb,
+                                total_gb,
+                                free_gb,
+                                pct,
+                            };
+                        }
+                    }
+                }
+            }
+        }
+        DiskStats {
+            used_gb: 0.0,
+            total_gb: 0.0,
+            free_gb: 0.0,
+            pct: 0.0,
+        }
+    }
+}
+
+/// Opens a native OS folder selection dialog and returns the chosen path, or `""` if cancelled.
+pub fn browse_folder_dialog(initial_dir: Option<&Path>) -> String {
+    #[cfg(target_os = "windows")]
+    {
+        let ps_script = r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$form = New-Object System.Windows.Forms.Form
+$form.TopMost = $true
+$dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+$dlg.Description = 'Chon thu muc luu tru Media (Eclipse Media Server)'
+$dlg.ShowNewFolderButton = $true
+if ($env:ECLIPSE_INIT_DIR -and (Test-Path $env:ECLIPSE_INIT_DIR)) {
+    $dlg.SelectedPath = $env:ECLIPSE_INIT_DIR
+}
+if ($dlg.ShowDialog($form) -eq [System.Windows.Forms.DialogResult]::OK) {
+    Write-Output $dlg.SelectedPath
+}
+$form.Dispose()
+"#;
+        let mut cmd = Command::new("powershell");
+        cmd.args([
+            "-Sta",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            ps_script,
+        ])
+        .creation_flags(CREATE_NO_WINDOW);
+        if let Some(dir) = initial_dir {
+            cmd.env("ECLIPSE_INIT_DIR", dir);
+        }
+        if let Ok(out) = cmd.output() {
+            if out.status.success() {
+                return String::from_utf8_lossy(&out.stdout).trim().to_string();
+            }
+        }
+        String::new()
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = initial_dir;
+        let out = Command::new("osascript")
+            .args([
+                "-e",
+                r#"try
+POSIX path of (choose folder with prompt "Select Eclipse Media Storage Folder")
+on error
+""
+end try"#,
+            ])
+            .output();
+        if let Ok(o) = out {
+            if o.status.success() {
+                return String::from_utf8_lossy(&o.stdout)
+                    .trim()
+                    .trim_end_matches('/')
+                    .to_string();
+            }
+        }
+        String::new()
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let _ = initial_dir;
+        if let Ok(o) = Command::new("zenity")
+            .args(["--file-selection", "--directory", "--title=Select Media Folder"])
+            .output()
+        {
+            if o.status.success() {
+                return String::from_utf8_lossy(&o.stdout).trim().to_string();
+            }
+        }
+        if let Ok(o) = Command::new("kdialog").args(["--getexistingdirectory"]).output() {
+            if o.status.success() {
+                return String::from_utf8_lossy(&o.stdout).trim().to_string();
+            }
+        }
+        String::new()
+    }
+}
+
+/// Copies `text` to the OS system clipboard.
+pub fn copy_to_clipboard(text: &str) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = Command::new("powershell");
+        cmd.args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            "Set-Clipboard -Value $env:ECLIPSE_CLIP_VAL",
+        ])
+        .env("ECLIPSE_CLIP_VAL", text)
+        .creation_flags(CREATE_NO_WINDOW);
+        let out = cmd
+            .output()
+            .map_err(|e| format!("Failed to invoke Set-Clipboard: {e}"))?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        use std::io::Write;
+        let mut child = Command::new("pbcopy")
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("Failed to invoke pbcopy: {e}"))?;
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(text.as_bytes());
+        }
+        let status = child
+            .wait()
+            .map_err(|e| format!("pbcopy wait error: {e}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("pbcopy exited with {status}"))
+        }
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        use std::io::Write;
+        for (bin, args) in [("xclip", &["-selection", "clipboard"][..]), ("xsel", &["--clipboard", "--input"][..])] {
+            if let Ok(mut child) = Command::new(bin)
+                .args(args)
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+            {
+                if let Some(mut stdin) = child.stdin.take() {
+                    let _ = stdin.write_all(text.as_bytes());
+                }
+                if child.wait().map(|s| s.success()).unwrap_or(false) {
+                    return Ok(());
+                }
+            }
+        }
+        Err("No clipboard utility (xclip/xsel) found".to_string())
     }
 }
 

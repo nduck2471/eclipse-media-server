@@ -7,6 +7,7 @@ pub mod os_integration;
 pub mod singleton;
 pub mod tray;
 pub mod tunnel;
+pub mod webview_app;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -16,13 +17,13 @@ use std::time::Duration;
 use eclipse_core::config::{AppConfig, APP_NAME, APP_VERSION};
 use eclipse_server::{build_router, AppState};
 use tokio::sync::watch;
-use tracing::{error, info, warn};
+use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 
-use crate::os_integration::open_url_in_browser;
 use crate::singleton::{acquire_singleton, bring_existing_to_front, SingletonError};
-use crate::tray::{run_headless_loop, run_tray_loop, TrayConfig};
+use crate::tray::run_headless_loop;
 use crate::tunnel::TunnelSupervisor;
+use crate::webview_app::run_desktop_app;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DesktopArgs {
@@ -147,7 +148,6 @@ fn main() {
 
     let port = cfg.server_port;
     let root_dir = cfg.root_dir.clone();
-    let static_dir = cfg.static_dir.clone();
     let env_file = cfg.env_file.clone();
     let app_dir = std::env::current_exe()
         .ok()
@@ -168,7 +168,6 @@ fn main() {
         }
     };
     let db_pool = state.db.clone();
-    let router = build_router(state);
 
     let bind_addr = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = match rt.block_on(tokio::net::TcpListener::bind(bind_addr)) {
@@ -186,65 +185,58 @@ fn main() {
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
 
-    let mut server_shutdown_rx = shutdown_rx.clone();
-    let server_handle = rt.spawn(async move {
-        let result = axum::serve(
-            listener,
-            router.into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .with_graceful_shutdown(async move {
-            while !*server_shutdown_rx.borrow() {
-                if server_shutdown_rx.changed().await.is_err() {
-                    break;
-                }
-            }
-        })
-        .await;
-
-        if let Err(e) = result {
-            error!("Axum server stopped with error: {e}");
-        }
-    });
-
-    let mut tunnel = TunnelSupervisor::new();
-    if !args.no_tunnel {
-        let db_arc: Arc<_> = db_pool;
-        rt.block_on(tunnel.start(&app_dir, &env_file, port, db_arc));
-    }
-
-    if !args.headless && (!args.minimized || args.open_control_center) {
-        let cc_url = format!("http://127.0.0.1:{port}/control-center");
-        if let Err(e) = open_url_in_browser(&cc_url) {
-            warn!("Could not auto-open Control Center URL ({cc_url}): {e}");
-        }
-    }
-
     if args.headless {
-        rt.block_on(run_headless_loop(shutdown_rx, shutdown_tx.clone()));
-    } else {
-        let ctrlc_tx = shutdown_tx.clone();
-        rt.spawn(async move {
-            if tokio::signal::ctrl_c().await.is_ok() {
-                let _ = ctrlc_tx.send(true);
+        let router = build_router(state);
+        let mut server_shutdown_rx = shutdown_rx.clone();
+        let server_handle = rt.spawn(async move {
+            let result = axum::serve(
+                listener,
+                router.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .with_graceful_shutdown(async move {
+                while !*server_shutdown_rx.borrow() {
+                    if server_shutdown_rx.changed().await.is_err() {
+                        break;
+                    }
+                }
+            })
+            .await;
+
+            if let Err(e) = result {
+                error!("Axum server stopped with error: {e}");
             }
         });
 
-        let tray_cfg = TrayConfig {
-            port,
-            root_dir,
-            static_dir,
+        let mut tunnel = TunnelSupervisor::new();
+        if !args.no_tunnel {
+            let db_arc: Arc<_> = db_pool;
+            rt.block_on(tunnel.start(&app_dir, &env_file, port, db_arc));
+        }
+
+        rt.block_on(run_headless_loop(shutdown_rx, shutdown_tx.clone()));
+
+        let _ = shutdown_tx.send(true);
+        rt.block_on(async {
+            tunnel.stop().await;
+            let _ = tokio::time::timeout(Duration::from_secs(3), server_handle).await;
+        });
+    } else {
+        let open_window_on_start = !args.minimized || args.open_control_center;
+        if let Err(e) = run_desktop_app(
+            state,
+            listener,
+            app_dir,
             exe_path,
-        };
-        if let Err(e) = run_tray_loop(tray_cfg, shutdown_tx.clone(), shutdown_rx, rt.handle().clone()) {
-            error!("Tray loop exited with error: {e}");
+            args.no_tunnel,
+            open_window_on_start,
+            shutdown_tx.clone(),
+            shutdown_rx,
+            rt.handle().clone(),
+        ) {
+            error!("Desktop app loop exited with error: {e}");
         }
     }
 
-    let _ = shutdown_tx.send(true);
-    rt.block_on(async {
-        tunnel.stop().await;
-        let _ = tokio::time::timeout(Duration::from_secs(3), server_handle).await;
-    });
     info!("Eclipse Media Server shut down cleanly.");
 }
 
