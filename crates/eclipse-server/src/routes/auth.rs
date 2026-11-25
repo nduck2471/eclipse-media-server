@@ -20,8 +20,8 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 
 use eclipse_core::config::{
-    get_active_admin_domain, get_active_share_domain, get_lan_ip_address, read_env_file,
-    save_env_values, AppConfig, APP_VERSION,
+    clean_windows_path, get_active_admin_domain, get_active_share_domain, get_lan_ip_address,
+    read_env_file, save_env_values, AppConfig, APP_VERSION,
 };
 use eclipse_core::db::{get_setting, run_full_sync, set_setting};
 use eclipse_core::license::{activate_license_key, get_license_info};
@@ -510,7 +510,7 @@ pub async fn update_system_settings(
                 })),
             ));
         }
-        let resolved = std::fs::canonicalize(&target_p).unwrap_or(target_p);
+        let resolved = clean_windows_path(std::fs::canonicalize(&target_p).unwrap_or(target_p));
         let resolved_str = resolved.to_string_lossy().into_owned();
         updates.insert("ECLIPSE_ROOT".to_string(), resolved_str);
         new_root_path = Some(resolved);

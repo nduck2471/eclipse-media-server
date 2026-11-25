@@ -8,12 +8,7 @@ pub enum SandboxError {
 }
 
 fn strip_win_verbatim(p: &Path) -> PathBuf {
-    let s = p.to_string_lossy();
-    if let Some(rest) = s.strip_prefix(r"\\?\") {
-        PathBuf::from(rest)
-    } else {
-        p.to_path_buf()
-    }
+    crate::config::clean_windows_path(p.to_path_buf())
 }
 
 fn canonicalize_with_nonexistent_tail(target: &Path) -> Option<PathBuf> {

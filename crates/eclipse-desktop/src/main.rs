@@ -111,7 +111,22 @@ impl DesktopArgs {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn enable_dpi_awareness() {
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetProcessDpiAwarenessContext(value: isize) -> i32;
+    }
+    // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(-4isize);
+    }
+}
+
 fn main() {
+    #[cfg(target_os = "windows")]
+    enable_dpi_awareness();
+
     let args = match DesktopArgs::from_env() {
         Ok(a) => a,
         Err(e) => {

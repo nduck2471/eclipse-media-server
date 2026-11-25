@@ -7,7 +7,7 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use eclipse_core::config::{
-    get_lan_ip_address, read_env_file, save_env_values, AppConfig, APP_VERSION,
+    clean_windows_path, get_lan_ip_address, read_env_file, save_env_values, AppConfig, APP_VERSION,
 };
 use eclipse_core::db::get_setting;
 use eclipse_core::license::{activate_license_key, get_license_info};
@@ -327,9 +327,19 @@ impl DesktopController {
             std::env::consts::OS
         };
 
-        let root_str = cfg.root_dir.to_string_lossy().into_owned();
+        let root_str = clean_windows_path(cfg.root_dir.clone())
+            .to_string_lossy()
+            .into_owned();
+        let env_root_str = env_map
+            .get("ECLIPSE_ROOT")
+            .map(|s| {
+                clean_windows_path(PathBuf::from(s))
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .unwrap_or_else(|| root_str.clone());
         let env_cfg = json!({
-            "ECLIPSE_ROOT": env_map.get("ECLIPSE_ROOT").cloned().unwrap_or_else(|| root_str.clone()),
+            "ECLIPSE_ROOT": env_root_str,
             "ECLIPSE_PASSWORD": env_map.get("ECLIPSE_PASSWORD").cloned().unwrap_or_else(|| cfg.admin_password.clone()),
             "TUNNEL_MODE": env_map.get("TUNNEL_MODE").cloned().unwrap_or_else(|| "cloudflare".to_string()),
             "CUSTOM_DOMAIN": env_map.get("CUSTOM_DOMAIN").cloned().unwrap_or_default(),
@@ -865,7 +875,7 @@ impl DesktopController {
                     if !p.is_dir() {
                         return Ok(json!({ "success": false, "error": "Đường dẫn lưu trữ không phải thư mục hợp lệ" }));
                     }
-                    let canon = std::fs::canonicalize(&p).unwrap_or(p);
+                    let canon = clean_windows_path(std::fs::canonicalize(&p).unwrap_or(p));
                     updates.insert(
                         "ECLIPSE_ROOT".to_string(),
                         canon.to_string_lossy().into_owned(),

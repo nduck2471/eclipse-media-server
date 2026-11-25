@@ -178,6 +178,18 @@ pub fn save_env_values(env_path: &Path, updates: &HashMap<String, String>) -> Re
     Ok(())
 }
 
+/// Strips the Windows verbatim (`\\?\` or `\\?\UNC\`) prefix added by `fs::canonicalize()`.
+pub fn clean_windows_path(p: PathBuf) -> PathBuf {
+    let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{rest}"))
+    } else if let Some(rest) = s.strip_prefix(r"\\?\") {
+        PathBuf::from(rest)
+    } else {
+        p
+    }
+}
+
 fn first_non_empty(candidates: &[Option<String>]) -> Option<String> {
     candidates
         .iter()
@@ -646,7 +658,8 @@ impl AppConfig {
         if !raw_root.exists() {
             fs::create_dir_all(&raw_root)?;
         }
-        let root_dir = fs::canonicalize(&raw_root).unwrap_or(raw_root);
+        let root_dir = clean_windows_path(fs::canonicalize(&raw_root).unwrap_or(raw_root));
+        let env_file = clean_windows_path(env_file);
 
         let system_dir = root_dir.join(".eclipse_system");
         let thumbs_dir = system_dir.join("thumbs");
@@ -657,7 +670,7 @@ impl AppConfig {
         }
         let db_path = system_dir.join("eclipse.db");
 
-        let static_dir = if let Some(ov) = static_override {
+        let static_dir = clean_windows_path(if let Some(ov) = static_override {
             ov
         } else {
             let mut candidates = vec![cwd.join("static")];
@@ -667,8 +680,8 @@ impl AppConfig {
             candidates.push(cwd.join("..").join("static"));
             candidates.push(cwd.join("..").join("..").join("static"));
             resolve_existing_dir(&candidates, cwd.join("static"))
-        };
-        let templates_dir = {
+        });
+        let templates_dir = clean_windows_path({
             let mut candidates = vec![cwd.join("templates")];
             if let Some(ref ed) = exe_dir {
                 candidates.push(ed.join("templates"));
@@ -676,7 +689,7 @@ impl AppConfig {
             candidates.push(cwd.join("..").join("templates"));
             candidates.push(cwd.join("..").join("..").join("templates"));
             resolve_existing_dir(&candidates, cwd.join("templates"))
-        };
+        });
 
         let admin_password = first_non_empty(&[
             env_get("ECLIPSE_PASSWORD"),
@@ -743,7 +756,7 @@ impl AppConfig {
         if !new_root.exists() {
             fs::create_dir_all(&new_root)?;
         }
-        let canon_root = fs::canonicalize(&new_root).unwrap_or(new_root);
+        let canon_root = clean_windows_path(fs::canonicalize(&new_root).unwrap_or(new_root));
         let system_dir = canon_root.join(".eclipse_system");
         let thumbs_dir = system_dir.join("thumbs");
         let trash_dir = system_dir.join("trash");
@@ -878,5 +891,21 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_clean_windows_path() {
+        assert_eq!(
+            clean_windows_path(PathBuf::from(r"\\?\F:\1")),
+            PathBuf::from(r"F:\1")
+        );
+        assert_eq!(
+            clean_windows_path(PathBuf::from(r"\\?\UNC\nas\media")),
+            PathBuf::from(r"\\nas\media")
+        );
+        assert_eq!(
+            clean_windows_path(PathBuf::from(r"F:\Media\Library")),
+            PathBuf::from(r"F:\Media\Library")
+        );
     }
 }

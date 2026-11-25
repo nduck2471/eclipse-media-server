@@ -15,6 +15,7 @@ tray-icon.workspace = true
 muda.workspace = true
 tao.workspace = true
 wry.workspace = true
+rfd.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 reqwest.workspace = true

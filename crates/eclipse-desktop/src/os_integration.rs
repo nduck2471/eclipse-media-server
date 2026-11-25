@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use eclipse_core::config::clean_windows_path;
+
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
@@ -599,90 +601,15 @@ pub fn disk_usage_stats(path: &Path) -> DiskStats {
 
 /// Opens a native OS folder selection dialog and returns the chosen path, or `""` if cancelled.
 pub fn browse_folder_dialog(initial_dir: Option<&Path>) -> String {
-    #[cfg(target_os = "windows")]
-    {
-        let ps_script = r#"
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Add-Type -AssemblyName System.Windows.Forms
-[System.Windows.Forms.Application]::EnableVisualStyles()
-$form = New-Object System.Windows.Forms.Form
-$form.TopMost = $true
-$dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-$dlg.Description = 'Chon thu muc luu tru Media (Eclipse Media Server)'
-$dlg.ShowNewFolderButton = $true
-if ($env:ECLIPSE_INIT_DIR -and (Test-Path $env:ECLIPSE_INIT_DIR)) {
-    $dlg.SelectedPath = $env:ECLIPSE_INIT_DIR
-}
-if ($dlg.ShowDialog($form) -eq [System.Windows.Forms.DialogResult]::OK) {
-    Write-Output $dlg.SelectedPath
-}
-$form.Dispose()
-"#;
-        let mut cmd = Command::new("powershell");
-        cmd.args([
-            "-Sta",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-WindowStyle",
-            "Hidden",
-            "-Command",
-            ps_script,
-        ])
-        .creation_flags(CREATE_NO_WINDOW);
-        if let Some(dir) = initial_dir {
-            cmd.env("ECLIPSE_INIT_DIR", dir);
-        }
-        if let Ok(out) = cmd.output() {
-            if out.status.success() {
-                return String::from_utf8_lossy(&out.stdout).trim().to_string();
-            }
-        }
-        String::new()
+    let mut dialog =
+        rfd::FileDialog::new().set_title("Chọn thư mục lưu trữ Media (Eclipse Media Server)");
+    if let Some(dir) = initial_dir.filter(|d| d.exists()) {
+        dialog = dialog.set_directory(dir);
     }
-
-    #[cfg(target_os = "macos")]
-    {
-        let _ = initial_dir;
-        let out = Command::new("osascript")
-            .args([
-                "-e",
-                r#"try
-POSIX path of (choose folder with prompt "Select Eclipse Media Storage Folder")
-on error
-""
-end try"#,
-            ])
-            .output();
-        if let Ok(o) = out {
-            if o.status.success() {
-                return String::from_utf8_lossy(&o.stdout)
-                    .trim()
-                    .trim_end_matches('/')
-                    .to_string();
-            }
-        }
-        String::new()
-    }
-
-    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
-    {
-        let _ = initial_dir;
-        if let Ok(o) = Command::new("zenity")
-            .args(["--file-selection", "--directory", "--title=Select Media Folder"])
-            .output()
-        {
-            if o.status.success() {
-                return String::from_utf8_lossy(&o.stdout).trim().to_string();
-            }
-        }
-        if let Ok(o) = Command::new("kdialog").args(["--getexistingdirectory"]).output() {
-            if o.status.success() {
-                return String::from_utf8_lossy(&o.stdout).trim().to_string();
-            }
-        }
-        String::new()
-    }
+    dialog
+        .pick_folder()
+        .map(|p| clean_windows_path(p).to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// Copies `text` to the OS system clipboard.
