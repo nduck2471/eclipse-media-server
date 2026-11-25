@@ -1,7 +1,12 @@
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use eclipse_core::config::clean_windows_path;
+
+static PICK_TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -599,17 +604,85 @@ pub fn disk_usage_stats(path: &Path) -> DiskStats {
     }
 }
 
-/// Opens a native OS folder selection dialog and returns the chosen path, or `""` if cancelled.
-pub fn browse_folder_dialog(initial_dir: Option<&Path>) -> String {
-    let mut dialog =
-        rfd::FileDialog::new().set_title("Chọn thư mục lưu trữ Media (Eclipse Media Server)");
+fn build_pick_folder_child_args(out_file: &Path, initial_dir: Option<&Path>) -> Vec<OsString> {
+    let mut args = vec![
+        OsString::from("--pick-folder"),
+        OsString::from("--pick-folder-out"),
+        out_file.as_os_str().to_os_string(),
+    ];
     if let Some(dir) = initial_dir.filter(|d| d.exists()) {
-        dialog = dialog.set_directory(dir);
+        args.push(OsString::from("--pick-folder-init"));
+        args.push(dir.as_os_str().to_os_string());
     }
-    dialog
-        .pick_folder()
-        .map(|p| clean_windows_path(p).to_string_lossy().into_owned())
-        .unwrap_or_default()
+    args
+}
+
+/// Opens a native OS folder selection dialog in a short-lived child process so
+/// Explorer/Shell/OneDrive DLLs never stay loaded in the main tray process.
+pub fn browse_folder_dialog(initial_dir: Option<&Path>) -> String {
+    let Ok(exe) = std::env::current_exe() else {
+        return String::new();
+    };
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let seq = PICK_TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp_file = std::env::temp_dir().join(format!(
+        "eclipse_pick_{}_{}_{}.txt",
+        std::process::id(),
+        nanos,
+        seq
+    ));
+
+    let args = build_pick_folder_child_args(&tmp_file, initial_dir);
+    let mut cmd = Command::new(&exe);
+    cmd.args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let status_ok = cmd.status().map(|s| s.success()).unwrap_or(false);
+    let raw = if status_ok {
+        std::fs::read_to_string(&tmp_file).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let _ = std::fs::remove_file(&tmp_file);
+
+    let trimmed = raw.trim_end_matches(&['\r', '\n'][..]);
+    if trimmed.is_empty() {
+        String::new()
+    } else {
+        clean_windows_path(PathBuf::from(trimmed))
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+/// Advises the OS to trim unused working set pages from the current process.
+pub fn trim_process_memory() {
+    #[cfg(target_os = "windows")]
+    {
+        use std::ffi::c_void;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentProcess() -> *mut c_void;
+            fn SetProcessWorkingSetSize(
+                h_process: *mut c_void,
+                dw_minimum_working_set_size: usize,
+                dw_maximum_working_set_size: usize,
+            ) -> i32;
+        }
+        unsafe {
+            let h = GetCurrentProcess();
+            let _ = SetProcessWorkingSetSize(h, usize::MAX, usize::MAX);
+        }
+    }
 }
 
 /// Copies `text` to the OS system clipboard.
@@ -728,5 +801,21 @@ mod tests {
     fn test_open_url_in_browser_rejects_non_http() {
         let err = open_url_in_browser("file:///etc/passwd").unwrap_err();
         assert!(err.contains("non-HTTP"));
+    }
+
+    #[test]
+    fn test_build_pick_folder_child_args() {
+        let out = Path::new("/tmp/out.txt");
+        let existing = std::env::temp_dir();
+        let args = build_pick_folder_child_args(out, Some(&existing));
+        assert_eq!(args[0], OsString::from("--pick-folder"));
+        assert_eq!(args[1], OsString::from("--pick-folder-out"));
+        assert_eq!(args[2], OsString::from("/tmp/out.txt"));
+        assert_eq!(args[3], OsString::from("--pick-folder-init"));
+        assert_eq!(args[4], existing.as_os_str().to_os_string());
+
+        let nonexistent = Path::new("/definitely/does/not/exist_eclipse_test_dir");
+        let args_no_init = build_pick_folder_child_args(out, Some(nonexistent));
+        assert_eq!(args_no_init.len(), 3);
     }
 }

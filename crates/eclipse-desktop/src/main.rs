@@ -26,6 +26,91 @@ use crate::tunnel::TunnelSupervisor;
 use crate::webview_app::run_desktop_app;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PickFolderArgs {
+    pub enabled: bool,
+    pub init_dir: Option<PathBuf>,
+    pub out_file: Option<PathBuf>,
+}
+
+impl PickFolderArgs {
+    pub fn parse_from<I, S>(iter: I) -> Option<Self>
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let mut parsed = Self::default();
+        let mut args = iter.into_iter().map(Into::into);
+        while let Some(arg) = args.next() {
+            if let Some(val) = arg.strip_prefix("--pick-folder-init=") {
+                if !val.is_empty() {
+                    parsed.init_dir = Some(PathBuf::from(val));
+                }
+                continue;
+            }
+            if let Some(val) = arg.strip_prefix("--pick-folder-out=") {
+                if !val.is_empty() {
+                    parsed.out_file = Some(PathBuf::from(val));
+                }
+                continue;
+            }
+            match arg.as_str() {
+                "--pick-folder" => parsed.enabled = true,
+                "--pick-folder-init" => {
+                    if let Some(val) = args.next() {
+                        if !val.is_empty() {
+                            parsed.init_dir = Some(PathBuf::from(val));
+                        }
+                    }
+                }
+                "--pick-folder-out" => {
+                    if let Some(val) = args.next() {
+                        if !val.is_empty() {
+                            parsed.out_file = Some(PathBuf::from(val));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if parsed.enabled {
+            Some(parsed)
+        } else {
+            None
+        }
+    }
+}
+
+fn try_handle_pick_folder_helper_mode() {
+    let Some(pick_args) = PickFolderArgs::parse_from(std::env::args().skip(1)) else {
+        return;
+    };
+
+    let mut dialog =
+        rfd::FileDialog::new().set_title("Chọn thư mục lưu trữ Media (Eclipse Media Server)");
+    if let Some(dir) = pick_args.init_dir.as_deref().filter(|d| d.exists()) {
+        dialog = dialog.set_directory(dir);
+    }
+
+    let chosen = dialog
+        .pick_folder()
+        .map(|p| {
+            eclipse_core::config::clean_windows_path(p)
+                .to_string_lossy()
+                .into_owned()
+        })
+        .unwrap_or_default();
+
+    if let Some(out_file) = pick_args.out_file {
+        let _ = std::fs::write(out_file, chosen.as_bytes());
+    } else if !chosen.is_empty() {
+        println!("{chosen}");
+    }
+
+    std::process::exit(0);
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DesktopArgs {
     pub port: Option<u16>,
     pub root: Option<PathBuf>,
@@ -126,6 +211,8 @@ fn enable_dpi_awareness() {
 fn main() {
     #[cfg(target_os = "windows")]
     enable_dpi_awareness();
+
+    try_handle_pick_folder_helper_mode();
 
     let args = match DesktopArgs::from_env() {
         Ok(a) => a,
@@ -299,5 +386,33 @@ mod tests {
         assert!(DesktopArgs::parse_from(["--port"]).is_err());
         assert!(DesktopArgs::parse_from(["--port", "notanumber"]).is_err());
         assert!(DesktopArgs::parse_from(["--unknown-flag"]).is_err());
+    }
+
+    #[test]
+    fn test_pick_folder_args_parser() {
+        assert!(PickFolderArgs::parse_from::<[&str; 0], &str>([]).is_none());
+        assert!(PickFolderArgs::parse_from(["--minimized", "--port", "8080"]).is_none());
+
+        let parsed = PickFolderArgs::parse_from([
+            "--pick-folder",
+            "--pick-folder-init",
+            r"D:\Media",
+            "--pick-folder-out",
+            r"C:\Temp\out.txt",
+        ])
+        .expect("should parse --pick-folder mode");
+        assert!(parsed.enabled);
+        assert_eq!(parsed.init_dir, Some(PathBuf::from(r"D:\Media")));
+        assert_eq!(parsed.out_file, Some(PathBuf::from(r"C:\Temp\out.txt")));
+
+        let parsed_eq = PickFolderArgs::parse_from([
+            "--pick-folder",
+            "--pick-folder-init=/data",
+            "--pick-folder-out=/tmp/pick.txt",
+        ])
+        .expect("should parse --pick-folder equals syntax");
+        assert!(parsed_eq.enabled);
+        assert_eq!(parsed_eq.init_dir, Some(PathBuf::from("/data")));
+        assert_eq!(parsed_eq.out_file, Some(PathBuf::from("/tmp/pick.txt")));
     }
 }

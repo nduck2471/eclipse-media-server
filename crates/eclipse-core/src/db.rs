@@ -51,7 +51,7 @@ pub fn configure_connection(conn: &Connection, set_wal: bool) -> Result<(), rusq
     conn.execute_batch(
         "PRAGMA synchronous = NORMAL;
          PRAGMA temp_store = MEMORY;
-         PRAGMA cache_size = -64000;
+         PRAGMA cache_size = -4000;
          PRAGMA busy_timeout = 30000;",
     )?;
     Ok(())
@@ -597,6 +597,8 @@ pub fn run_full_sync(conn: &Connection, root_dir: &Path) -> Result<SyncStats, ru
         }
         tx.commit()?;
     }
+
+    let _ = conn.execute_batch("PRAGMA shrink_memory;");
 
     Ok(SyncStats {
         upserted,

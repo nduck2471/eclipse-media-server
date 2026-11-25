@@ -32,6 +32,7 @@ use wry::{WebView, WebViewBuilder};
 use crate::os_integration::{
     browse_folder_dialog, copy_to_clipboard, disk_usage_stats, is_autostart_enabled,
     open_folder_in_explorer, open_lan_firewall, open_url_in_browser, set_autostart_enabled,
+    trim_process_memory,
 };
 use crate::singleton::spawn_wake_signal_listener;
 use crate::tray::{
@@ -72,6 +73,7 @@ pub enum UserEvent {
     ShowWindow,
     HideToTray,
     MinimizeWindow,
+    DragWindow,
     TrayMenu(MenuEvent),
     TrayClick,
     IpcCall {
@@ -1123,6 +1125,17 @@ pub fn build_pywebview_init_script() -> String {
   }} else {{
     setTimeout(fireReady, 0);
   }}
+
+  document.addEventListener('mousedown', (e) => {{
+    if (e.button !== 0) return;
+    const target = (e.target && e.target.nodeType === 1) ? e.target : e.target && e.target.parentElement;
+    if (!target || typeof target.closest !== 'function') return;
+    if (!target.closest('.pywebview-drag-region')) return;
+    if (target.closest('button, a, input, select, textarea, [role="button"], .no-drag')) return;
+    try {{
+      window.ipc.postMessage(JSON.stringify({{ id: 0, method: 'drag_window', args: [] }}));
+    }} catch (_err) {{}}
+  }});
 }})();"#
     )
 }
@@ -1130,6 +1143,36 @@ pub fn build_pywebview_init_script() -> String {
 fn load_window_icon(static_dir: &Path) -> Option<WindowIcon> {
     let (rgba, w, h) = load_icon_rgba(static_dir, true);
     WindowIcon::from_rgba(rgba, w, h).ok()
+}
+
+#[cfg(target_os = "windows")]
+fn apply_win11_rounded_corners(window: &Window) {
+    use std::ffi::c_void;
+    use tao::platform::windows::WindowExtWindows;
+
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: *mut c_void,
+            dw_attribute: u32,
+            pv_attribute: *const c_void,
+            cb_attribute: u32,
+        ) -> i32;
+    }
+
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWCP_ROUND: u32 = 2;
+
+    let hwnd = window.hwnd() as *mut c_void;
+    let pref = DWMWCP_ROUND;
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&pref as *const u32).cast::<c_void>(),
+            std::mem::size_of::<u32>() as u32,
+        );
+    }
 }
 
 fn create_control_center_window(
@@ -1143,9 +1186,14 @@ fn create_control_center_window(
         .with_title(WINDOW_TITLE)
         .with_inner_size(LogicalSize::new(1040.0, 720.0))
         .with_min_inner_size(LogicalSize::new(860.0, 600.0))
+        .with_decorations(false)
+        .with_resizable(true)
         .with_window_icon(icon)
         .build(target)
         .map_err(|e| format!("Failed to create native window: {e}"))?;
+
+    #[cfg(target_os = "windows")]
+    apply_win11_rounded_corners(&window);
 
     let init_script = build_pywebview_init_script();
     let ipc_proxy = proxy.clone();
@@ -1167,7 +1215,9 @@ fn create_control_center_window(
                     .and_then(|v| v.as_array())
                     .cloned()
                     .unwrap_or_default();
-                if !method.is_empty() {
+                if method == "drag_window" {
+                    let _ = ipc_proxy.send_event(UserEvent::DragWindow);
+                } else if !method.is_empty() {
                     let _ = ipc_proxy.send_event(UserEvent::IpcCall { id, method, args });
                 }
             }
@@ -1381,10 +1431,31 @@ pub fn run_desktop_app(
                     window_open.store(false, Ordering::Relaxed);
                     active_webview.take();
                     active_window.take();
+                    let _ = controller.app_state.db.with_conn(|c| {
+                        let _ = c.execute_batch("PRAGMA shrink_memory;");
+                        Ok(())
+                    });
+                    trim_process_memory();
+                    let ctrl_delayed = controller.clone();
+                    rt_handle.spawn(async move {
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        if !ctrl_delayed.window_open.load(Ordering::Relaxed) {
+                            let _ = ctrl_delayed.app_state.db.with_conn(|c| {
+                                let _ = c.execute_batch("PRAGMA shrink_memory;");
+                                Ok(())
+                            });
+                            trim_process_memory();
+                        }
+                    });
                 }
                 UserEvent::MinimizeWindow => {
                     if let Some(win) = &active_window {
                         win.set_minimized(true);
+                    }
+                }
+                UserEvent::DragWindow => {
+                    if let Some(win) = &active_window {
+                        let _ = win.drag_window();
                     }
                 }
                 UserEvent::TrayMenu(menu_ev) => {
@@ -1473,6 +1544,8 @@ mod tests {
         assert!(script.contains("window.ipc.postMessage"));
         assert!(script.contains("window.__eclipseIpcResolve"));
         assert!(script.contains("pywebviewready"));
+        assert!(script.contains("drag_window"));
+        assert!(script.contains(".pywebview-drag-region"));
         for method in BRIDGE_METHODS {
             assert!(
                 script.contains(method),

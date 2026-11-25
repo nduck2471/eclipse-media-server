@@ -220,6 +220,8 @@ impl TunnelSupervisor {
 
     /// Starts the configured tunnel (`cloudflare`, `ngrok`, `custom`, or `lan`) in the background.
     pub async fn start(&mut self, app_dir: &Path, env_path: &Path, port: u16, db: Arc<DbPool>) {
+        self.stop().await;
+
         let cfg = read_env_file(env_path);
         let mode = cfg
             .get("TUNNEL_MODE")
@@ -435,14 +437,17 @@ impl TunnelSupervisor {
             task.abort();
         }
 
+        if let Ok(mut guard) = self.live_url.write() {
+            *guard = None;
+        }
+
         let mut children = {
             let mut guard = self.children.lock().unwrap_or_else(|p| p.into_inner());
             std::mem::take(&mut *guard)
         };
 
-        for child in &mut children {
-            let _ = child.start_kill();
-            let _ = tokio::time::timeout(Duration::from_secs(2), child.wait()).await;
+        for mut child in children.drain(..) {
+            let _ = tokio::time::timeout(Duration::from_secs(3), child.kill()).await;
         }
     }
 }
@@ -453,8 +458,9 @@ impl Drop for TunnelSupervisor {
             task.abort();
         }
         if let Ok(mut guard) = self.children.lock() {
-            for child in guard.iter_mut() {
+            for mut child in guard.drain(..) {
                 let _ = child.start_kill();
+                let _ = child.try_wait();
             }
         }
     }

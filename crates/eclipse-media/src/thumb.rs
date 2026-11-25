@@ -77,7 +77,7 @@ impl ThumbnailStore {
             "PRAGMA journal_mode = WAL;
              PRAGMA synchronous = NORMAL;
              PRAGMA temp_store = MEMORY;
-             PRAGMA cache_size = -8000;
+             PRAGMA cache_size = -2000;
              CREATE TABLE IF NOT EXISTS thumbnails (
                  key TEXT PRIMARY KEY,
                  data BLOB NOT NULL,
