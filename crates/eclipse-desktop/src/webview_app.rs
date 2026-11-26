@@ -10,6 +10,10 @@ use eclipse_core::config::{
     clean_windows_path, get_lan_ip_address, read_env_file, save_env_values, AppConfig, APP_VERSION,
 };
 use eclipse_core::db::get_setting;
+use eclipse_core::firebase_gateway::{
+    deploy_gateway_to_firebase, is_valid_trycloudflare_origin, parse_service_account,
+    sync_tunnel_url_to_firestore,
+};
 use eclipse_core::license::{activate_license_key, get_license_info};
 use eclipse_core::updater::{check_for_updates, verify_file_sha256};
 use eclipse_server::{build_router, AppState};
@@ -30,18 +34,22 @@ use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconEvent};
 use wry::{WebView, WebViewBuilder};
 
 use crate::os_integration::{
-    browse_folder_dialog, copy_to_clipboard, disk_usage_stats, is_autostart_enabled,
-    open_folder_in_explorer, open_lan_firewall, open_url_in_browser, set_autostart_enabled,
-    trim_process_memory,
+    browse_folder_dialog, browse_json_file_dialog, copy_to_clipboard, disk_usage_stats,
+    is_autostart_enabled, open_folder_in_explorer, open_lan_firewall, open_url_in_browser,
+    set_autostart_enabled, trim_process_memory,
 };
 use crate::singleton::spawn_wake_signal_listener;
 use crate::tray::{
     build_tray_icon, build_tray_menu, handle_tray_menu_event, load_icon_rgba, TrayConfig,
     TrayMenuAction, TrayMenuHandles,
 };
-use crate::tunnel::TunnelSupervisor;
+use crate::tunnel::{FirebaseSyncStatus, TunnelSupervisor};
 
 const WINDOW_TITLE: &str = "Eclipse Media Server — Control Center";
+const FIREBASE_GATEWAY_S_HTML: &str =
+    include_str!("../../../templates/firebase_gateway/s.html");
+const FIREBASE_GATEWAY_404_HTML: &str =
+    include_str!("../../../templates/firebase_gateway/404.html");
 const BRIDGE_METHODS: &[&str] = &[
     "get_state",
     "start_server",
@@ -52,6 +60,9 @@ const BRIDGE_METHODS: &[&str] = &[
     "copy_public_url",
     "open_data_folder",
     "browse_folder",
+    "pick_firebase_sa_json",
+    "setup_firebase_gateway",
+    "disable_firebase_gateway",
     "open_firewall",
     "create_desktop_shortcut",
     "toggle_readonly",
@@ -340,6 +351,29 @@ impl DesktopController {
                     .into_owned()
             })
             .unwrap_or_else(|| root_str.clone());
+        let fb_gateway_url = env_map
+            .get("FIREBASE_SHARE_GATEWAY_URL")
+            .map(|s| s.trim().trim_end_matches('/').to_string())
+            .filter(|s| s.starts_with("https://"))
+            .unwrap_or_default();
+        let fb_sa_path = env_map
+            .get("FIREBASE_SA_PATH")
+            .map(|s| PathBuf::from(s.trim()))
+            .filter(|p| !p.as_os_str().is_empty() && p.is_file())
+            .or_else(|| {
+                let def = cfg.system_dir.join("firebase-sa.json");
+                def.is_file().then_some(def)
+            });
+        let fb_project_id = fb_sa_path
+            .as_ref()
+            .and_then(|p| parse_service_account(p).ok())
+            .map(|sa| sa.project_id)
+            .unwrap_or_default();
+        let fb_sync = {
+            let t = self.tunnel.lock().await;
+            t.firebase_status()
+        };
+
         let env_cfg = json!({
             "ECLIPSE_ROOT": env_root_str,
             "ECLIPSE_PASSWORD": env_map.get("ECLIPSE_PASSWORD").cloned().unwrap_or_else(|| cfg.admin_password.clone()),
@@ -348,6 +382,8 @@ impl DesktopController {
             "NGROK_TOKEN": env_map.get("NGROK_TOKEN").cloned().unwrap_or_default(),
             "NGROK_DOMAIN": env_map.get("NGROK_DOMAIN").cloned().unwrap_or_default(),
             "USE_ANON_SHARE_TUNNEL": env_map.get("USE_ANON_SHARE_TUNNEL").cloned().unwrap_or_else(|| "1".to_string()),
+            "FIREBASE_SHARE_GATEWAY_URL": fb_gateway_url,
+            "FIREBASE_SA_CONFIGURED": fb_sa_path.is_some(),
         });
 
         let is_first_run = !cfg.env_file.is_file();
@@ -371,6 +407,15 @@ impl DesktopController {
             "hwid": license.hwid,
             "is_first_run": is_first_run,
             "env_config": env_cfg,
+            "firebase_gateway": {
+                "enabled": !fb_gateway_url.is_empty(),
+                "gateway_url": fb_gateway_url,
+                "sa_configured": fb_sa_path.is_some(),
+                "project_id": fb_project_id,
+                "last_synced_url": fb_sync.last_synced_url,
+                "last_sync_ok": fb_sync.last_sync_ok,
+                "last_error": fb_sync.last_error,
+            },
             "update": update,
         })
     }
@@ -753,6 +798,168 @@ impl DesktopController {
                     .await
                     .unwrap_or_default();
                 Ok(Value::String(chosen))
+            }
+            "pick_firebase_sa_json" => {
+                let init_dir = std::env::var_os("USERPROFILE")
+                    .or_else(|| std::env::var_os("HOME"))
+                    .map(|h| PathBuf::from(h).join("Downloads"))
+                    .filter(|p| p.is_dir());
+                let chosen = tokio::task::spawn_blocking(move || {
+                    browse_json_file_dialog(init_dir.as_deref())
+                })
+                .await
+                .unwrap_or_default();
+                Ok(Value::String(chosen))
+            }
+            "setup_firebase_gateway" => {
+                let sa_path_raw = args
+                    .first()
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .unwrap_or("");
+                if sa_path_raw.is_empty() {
+                    return Ok(json!({ "success": false, "error": "Chưa chọn file Service Account (.json)" }));
+                }
+                let src_path = PathBuf::from(sa_path_raw);
+                let sa = match parse_service_account(&src_path) {
+                    Ok(parsed) => parsed,
+                    Err(e) => {
+                        self.app_state
+                            .push_log(&format!("⚠️ File Service Account không hợp lệ: {e}"));
+                        return Ok(json!({ "success": false, "error": e }));
+                    }
+                };
+
+                let cfg = self.read_cfg();
+                if let Err(e) = std::fs::create_dir_all(&cfg.system_dir) {
+                    return Ok(json!({ "success": false, "error": format!("Không tạo được thư mục hệ thống: {e}") }));
+                }
+                let dest_sa = cfg.system_dir.join("firebase-sa.json");
+                let raw_bytes = match std::fs::read(&src_path) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        return Ok(json!({ "success": false, "error": format!("Không đọc được file .json: {e}") }));
+                    }
+                };
+                if let Err(e) = std::fs::write(&dest_sa, &raw_bytes) {
+                    return Ok(json!({ "success": false, "error": format!("Không lưu được Service Account: {e}") }));
+                }
+
+                let client = reqwest::Client::builder()
+                    .timeout(Duration::from_secs(30))
+                    .build()
+                    .map_err(|e| e.to_string())?;
+
+                self.app_state.push_log(&format!(
+                    "🔥 Đang xuất bản Cổng Share Cố Định lên Firebase Project '{}'...",
+                    sa.project_id
+                ));
+
+                let gateway_url = match deploy_gateway_to_firebase(
+                    &client,
+                    &sa,
+                    FIREBASE_GATEWAY_S_HTML,
+                    FIREBASE_GATEWAY_404_HTML,
+                )
+                .await
+                {
+                    Ok(u) => u,
+                    Err(e) => {
+                        self.app_state
+                            .push_log(&format!("❌ Xuất bản Firebase Gateway thất bại: {e}"));
+                        self.emit_toast(&format!("Cài Firebase Gateway thất bại: {e}"), "error");
+                        return Ok(json!({ "success": false, "error": e }));
+                    }
+                };
+
+                let mut updates = HashMap::new();
+                updates.insert("FIREBASE_SHARE_GATEWAY_URL".to_string(), gateway_url.clone());
+                updates.insert(
+                    "FIREBASE_SA_PATH".to_string(),
+                    clean_windows_path(dest_sa).to_string_lossy().into_owned(),
+                );
+                save_env_values(&cfg.env_file, &updates).map_err(|e| e.to_string())?;
+
+                let live_cf = {
+                    let tun = self.tunnel.lock().await;
+                    tun.live_url().filter(|u| is_valid_trycloudflare_origin(u))
+                }
+                .or_else(|| {
+                    self.app_state
+                        .db
+                        .with_conn(|conn| {
+                            let s = get_setting(conn, "runtime_share_domain", "");
+                            if is_valid_trycloudflare_origin(&s) {
+                                return Ok(Some(s));
+                            }
+                            let p = get_setting(conn, "runtime_public_domain", "");
+                            if is_valid_trycloudflare_origin(&p) {
+                                return Ok(Some(p));
+                            }
+                            Ok(None)
+                        })
+                        .ok()
+                        .flatten()
+                });
+
+                if let Some(cf_url) = live_cf {
+                    match sync_tunnel_url_to_firestore(&client, &sa, &cf_url).await {
+                        Ok(()) => {
+                            let tun = self.tunnel.lock().await;
+                            tun.set_firebase_status(FirebaseSyncStatus {
+                                last_synced_url: cf_url.clone(),
+                                last_sync_ok: true,
+                                last_error: String::new(),
+                            });
+                            self.app_state.push_log(&format!(
+                                "✅ Đã xuất bản Cổng Share Cố Định {gateway_url} (đồng bộ -> {cf_url})"
+                            ));
+                        }
+                        Err(e) => {
+                            let tun = self.tunnel.lock().await;
+                            tun.set_firebase_status(FirebaseSyncStatus {
+                                last_synced_url: String::new(),
+                                last_sync_ok: false,
+                                last_error: e.clone(),
+                            });
+                            self.app_state.push_log(&format!(
+                                "⚠️ Đã xuất bản {gateway_url}, nhưng đồng bộ URL hiện tại thất bại: {e}"
+                            ));
+                        }
+                    }
+                } else {
+                    let tun = self.tunnel.lock().await;
+                    tun.set_firebase_status(FirebaseSyncStatus::default());
+                    self.app_state.push_log(&format!(
+                        "✅ Đã xuất bản Cổng Share Cố Định {gateway_url} (sẽ tự đồng bộ khi Tunnel kết nối)"
+                    ));
+                }
+
+                self.emit_toast(
+                    &format!("Đã bật Cổng Share Cố Định: {gateway_url}"),
+                    "success",
+                );
+                self.emit_state().await;
+                Ok(json!({
+                    "success": true,
+                    "gateway_url": gateway_url,
+                    "project_id": sa.project_id,
+                }))
+            }
+            "disable_firebase_gateway" => {
+                let cfg = self.read_cfg();
+                let mut updates = HashMap::new();
+                updates.insert("FIREBASE_SHARE_GATEWAY_URL".to_string(), String::new());
+                save_env_values(&cfg.env_file, &updates).map_err(|e| e.to_string())?;
+                {
+                    let tun = self.tunnel.lock().await;
+                    tun.set_firebase_status(FirebaseSyncStatus::default());
+                }
+                self.app_state
+                    .push_log("⏸️ Đã tắt Cổng Share Cố Định Firebase (dùng lại link Tunnel mặc định)");
+                self.emit_toast("Đã tắt Cổng Share Cố Định Firebase", "info");
+                self.emit_state().await;
+                Ok(json!({ "success": true }))
             }
             "open_firewall" => {
                 let port = self.read_cfg().server_port;

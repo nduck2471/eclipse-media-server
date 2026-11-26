@@ -30,6 +30,7 @@ Tải trực tiếp bộ cài **Windows (`Setup.exe`)** và **macOS (`.dmg` cho 
 - **Siêu nhẹ & Native (`~4.4–13 MB` Idle RAM)**: Viết bằng Rust (`Axum + Tokio + rusqlite + tao/tray-icon/wry`), biên dịch mã máy tối ưu dung lượng (`opt-level = "z"`, LTO, strip).
 - **Kiến trúc 4 Crates, 63+ HTTP Routes**: Đầy đủ API xác thực (`auth_system`), quản lý file (`files`), xử lý đa phương tiện (`media`), chia sẻ công khai (`shares`), và bảng điều khiển `/control-center`.
 - **Dual-Domain Zero-Trust WAF**: Tách biệt hoàn toàn miền quản trị (LAN / Private Tunnel) và miền chia sẻ ẩn danh (`PUBLIC_SHARE_DOMAIN` / Anonymous Quick Tunnel); tích hợp giới hạn tốc độ, chặn IP brute-force tự động, Geo-fencing, PBKDF2-HMAC-SHA256, TOTP 2FA và AES-256-GCM E2EE.
+- **Cổng Share Cố Định Firebase (1-Click Zero-CLI)**: Tùy chọn gắn 1 Project Firebase miễn phí (nên tạo bằng Gmail phụ) qua file Service Account `.json` ngay trong Cài đặt Desktop Control Center — app tự động xuất bản trang chuyển hướng ẩn danh `https://<project_id>.web.app/s/<token>` và đồng bộ liên tục mỗi khi `trycloudflare.com` đổi URL khi khởi động lại.
 - **Engine Media tốc độ cao**: Streaming `HTTP 206 Partial Content` theo chunk 512 KB, sinh thumbnail WebP 2 tầng (`sm` 360px / `md` 1280px) lưu trong `thumbnails.db`, xóa metadata EXIF/GPS khi chia sẻ, chuyển đổi `.srt` → WebVTT, transcode MP4 qua `ffmpeg` và tải thư mục dạng ZIP.
 - **Desktop Tray Native**: Khay hệ thống Win32 / macOS (`EclipseMediaServer`), khóa đơn tiến trình, điều khiển `cloudflared` / `ngrok`, autostart hệ thống, mở Firewall LAN và chế độ `--headless`.
 
@@ -45,7 +46,7 @@ EclipseMediaServer-Rust/
 │   ├── eclipse-server/    # Axum + Tokio HTTP server (63+ routes), Dual-Domain Zero-Trust WAF, background tasks
 │   └── eclipse-desktop/   # Native System Tray, Control Center, Tunnel manager (cloudflared/ngrok), --headless
 ├── static/                # Web Control Center, Media SPA, PWA manifest/sw.js, offline CSS/fonts/icons
-├── templates/             # control_center.html & share_studio.html
+├── templates/             # control_center.html, share_studio.html & firebase_gateway/ (s.html, 404.html)
 ├── installer.iss          # Inno Setup 6 script cho Windows Setup .exe (auto-relaunch & nâng cấp sạch)
 ├── .github/workflows/
 │   └── release.yml        # CI/CD build & release Windows x64 + macOS arm64/amd64 + version.json SHA-256

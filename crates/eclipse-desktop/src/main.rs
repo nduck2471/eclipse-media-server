@@ -25,14 +25,24 @@ use crate::tray::run_headless_loop;
 use crate::tunnel::TunnelSupervisor;
 use crate::webview_app::run_desktop_app;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PickKind {
+    #[default]
+    Folder,
+    JsonFile,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PickFolderArgs {
+pub struct PickHelperArgs {
+    pub kind: PickKind,
     pub enabled: bool,
     pub init_dir: Option<PathBuf>,
     pub out_file: Option<PathBuf>,
 }
 
-impl PickFolderArgs {
+pub type PickFolderArgs = PickHelperArgs;
+
+impl PickHelperArgs {
     pub fn parse_from<I, S>(iter: I) -> Option<Self>
     where
         I: IntoIterator<Item = S>,
@@ -41,28 +51,41 @@ impl PickFolderArgs {
         let mut parsed = Self::default();
         let mut args = iter.into_iter().map(Into::into);
         while let Some(arg) = args.next() {
-            if let Some(val) = arg.strip_prefix("--pick-folder-init=") {
+            if let Some(val) = arg
+                .strip_prefix("--pick-folder-init=")
+                .or_else(|| arg.strip_prefix("--pick-file-init="))
+            {
                 if !val.is_empty() {
                     parsed.init_dir = Some(PathBuf::from(val));
                 }
                 continue;
             }
-            if let Some(val) = arg.strip_prefix("--pick-folder-out=") {
+            if let Some(val) = arg
+                .strip_prefix("--pick-folder-out=")
+                .or_else(|| arg.strip_prefix("--pick-file-out="))
+            {
                 if !val.is_empty() {
                     parsed.out_file = Some(PathBuf::from(val));
                 }
                 continue;
             }
             match arg.as_str() {
-                "--pick-folder" => parsed.enabled = true,
-                "--pick-folder-init" => {
+                "--pick-folder" => {
+                    parsed.kind = PickKind::Folder;
+                    parsed.enabled = true;
+                }
+                "--pick-file" => {
+                    parsed.kind = PickKind::JsonFile;
+                    parsed.enabled = true;
+                }
+                "--pick-folder-init" | "--pick-file-init" => {
                     if let Some(val) = args.next() {
                         if !val.is_empty() {
                             parsed.init_dir = Some(PathBuf::from(val));
                         }
                     }
                 }
-                "--pick-folder-out" => {
+                "--pick-folder-out" | "--pick-file-out" => {
                     if let Some(val) = args.next() {
                         if !val.is_empty() {
                             parsed.out_file = Some(PathBuf::from(val));
@@ -82,18 +105,26 @@ impl PickFolderArgs {
 }
 
 fn try_handle_pick_folder_helper_mode() {
-    let Some(pick_args) = PickFolderArgs::parse_from(std::env::args().skip(1)) else {
+    let Some(pick_args) = PickHelperArgs::parse_from(std::env::args().skip(1)) else {
         return;
     };
 
-    let mut dialog =
-        rfd::FileDialog::new().set_title("Chọn thư mục lưu trữ Media (Eclipse Media Server)");
+    let mut dialog = rfd::FileDialog::new();
     if let Some(dir) = pick_args.init_dir.as_deref().filter(|d| d.exists()) {
         dialog = dialog.set_directory(dir);
     }
 
-    let chosen = dialog
-        .pick_folder()
+    let picked = match pick_args.kind {
+        PickKind::Folder => dialog
+            .set_title("Chọn thư mục lưu trữ Media (Eclipse Media Server)")
+            .pick_folder(),
+        PickKind::JsonFile => dialog
+            .set_title("Chọn file Firebase Service Account (.json)")
+            .add_filter("Firebase Service Account JSON", &["json"])
+            .pick_file(),
+    };
+
+    let chosen = picked
         .map(|p| {
             eclipse_core::config::clean_windows_path(p)
                 .to_string_lossy()
@@ -425,8 +456,23 @@ mod tests {
             "--pick-folder-out=/tmp/pick.txt",
         ])
         .expect("should parse --pick-folder equals syntax");
+        assert_eq!(parsed_eq.kind, PickKind::Folder);
         assert!(parsed_eq.enabled);
         assert_eq!(parsed_eq.init_dir, Some(PathBuf::from("/data")));
         assert_eq!(parsed_eq.out_file, Some(PathBuf::from("/tmp/pick.txt")));
+
+        let parsed_file = PickHelperArgs::parse_from([
+            "--pick-file",
+            "--pick-file-init=C:\\Users\\Downloads",
+            "--pick-file-out=C:\\Temp\\sa.txt",
+        ])
+        .expect("should parse --pick-file mode");
+        assert_eq!(parsed_file.kind, PickKind::JsonFile);
+        assert!(parsed_file.enabled);
+        assert_eq!(
+            parsed_file.init_dir,
+            Some(PathBuf::from("C:\\Users\\Downloads"))
+        );
+        assert_eq!(parsed_file.out_file, Some(PathBuf::from("C:\\Temp\\sa.txt")));
     }
 }

@@ -1440,3 +1440,126 @@ async fn test_shares_pin_ratelimit_e2ee_zip_and_desktop() {
     .unwrap();
     assert_eq!(ds_j["app_version"], "1.0.0");
 }
+
+#[tokio::test]
+async fn test_firebase_share_gateway_domain_and_admin_isolation() {
+    let fx = TempFixture::new("fb_gw");
+    let (state, app) = setup_app(
+        &fx,
+        "TUNNEL_MODE=custom\nCUSTOM_DOMAIN=admin.private.example\nFIREBASE_SHARE_GATEWAY_URL=https://img-box-9041.web.app/\n",
+    );
+    state
+        .db
+        .with_conn(|conn| {
+            eclipse_core::db::set_setting(
+                conn,
+                "runtime_share_domain",
+                "https://live-random-11.trycloudflare.com",
+            )?;
+            eclipse_core::db::set_setting(
+                conn,
+                "runtime_public_domain",
+                "https://live-random-11.trycloudflare.com",
+            )?;
+            eclipse_core::db::set_setting(
+                conn,
+                "runtime_admin_domain",
+                "https://live-random-11.trycloudflare.com",
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+    let token = login_token(&app).await;
+
+    let create_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/share")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"rel_path":"photo.png","hours":24}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(create_r.status(), StatusCode::OK);
+    let create_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(create_r.into_body(), 1024 * 16)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let share_url = create_j["share_url"].as_str().unwrap();
+    assert!(
+        share_url.starts_with("https://img-box-9041.web.app/s/"),
+        "expected Firebase gateway share_url, got {share_url}"
+    );
+
+    let list_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/shares")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(list_r.status(), StatusCode::OK);
+    let list_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(list_r.into_body(), 1024 * 16)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let shares_arr = list_j.as_array().unwrap();
+    assert_eq!(shares_arr.len(), 1);
+    assert!(shares_arr[0]["share_url"]
+        .as_str()
+        .unwrap()
+        .starts_with("https://img-box-9041.web.app/s/"));
+
+    let sys_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/system/info")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sys_r.status(), StatusCode::OK);
+    let sys_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(sys_r.into_body(), 1024 * 64)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(sys_j["public_share_domain"], "https://img-box-9041.web.app");
+    assert_eq!(sys_j["admin_private_domain"], "https://admin.private.example");
+
+    let ds_r = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/desktop/state")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ds_r.status(), StatusCode::OK);
+    let ds_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(ds_r.into_body(), 1024 * 64)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(ds_j["public_share_domain"], "https://img-box-9041.web.app");
+    assert_eq!(ds_j["admin_private_domain"], "https://admin.private.example");
+}

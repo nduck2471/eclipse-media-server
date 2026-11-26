@@ -1632,6 +1632,38 @@
             </div>
           </div>
 
+          <!-- 2.5 Fixed Firebase Share Gateway (1-Click Zero-CLI) -->
+          <div class="form-group-card" style="border-color: rgba(245, 158, 11, 0.25);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+              <span class="form-group-title" style="color: var(--accent-gold);">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 2 4 7v5c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V7l-8-5z"/><path d="M9 12l2 2 4-4"/></svg>
+                <span data-i18n="fb_gw_title">Cổng Share Cố Định Firebase (Link Không Đổi & Ẩn IP)</span>
+              </span>
+              <span id="fbGwBadge" style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--bg-surface-elevated); color: var(--text-muted); border: 1px solid var(--border-subtle);" data-i18n="fb_gw_status_off">Chưa bật</span>
+            </div>
+
+            <span style="font-size: 11.5px; color: var(--text-muted); line-height: 1.45;" data-i18n="fb_gw_hint">Tạo Project Firebase miễn phí bằng Gmail phụ → tải file Service Account (.json) → chọn file để app tự xuất bản cổng share cố định vĩnh viễn.</span>
+
+            <div id="fbGwActiveBox" style="display: none; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle);">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span id="fbGwUrlText" class="tabular-nums" style="font-size: 12px; font-weight: 600; color: var(--accent-emerald); word-break: break-all;">https://...</span>
+                <button type="button" class="btn-secondary" onclick="copyFbGatewayUrl()" style="padding: 3px 9px; font-size: 11px; flex-shrink: 0;">
+                  <span data-i18n="btn_copy">Copy</span>
+                </button>
+              </div>
+              <span id="fbGwSyncText" style="font-size: 11px; color: var(--text-muted); word-break: break-all;"></span>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <button id="fbGwSetupBtn" type="button" class="btn-secondary" onclick="pickAndSetupFirebaseGateway()" style="background: rgba(245, 158, 11, 0.14); color: var(--accent-gold); border-color: rgba(245, 158, 11, 0.35); font-weight: 600;">
+                <span data-i18n="fb_gw_btn_setup">Chọn file .json & Xuất bản Cổng Share</span>
+              </button>
+              <button id="fbGwDisableBtn" type="button" class="btn-secondary" onclick="disableFirebaseGateway()" style="display: none;">
+                <span data-i18n="fb_gw_btn_disable">Tắt Cổng Share</span>
+              </button>
+            </div>
+          </div>
+
           <!-- 3. System & Pro License Section -->
           <div class="license-card">
             <div style="display: flex; align-items: center; justify-content: space-between;">
@@ -1725,6 +1757,13 @@
         wiz_anon_share_chk: "Tự động bật kênh Cloudflare Ẩn danh cho Link Share (Bảo vệ tên miền chính)",
         wiz_ngrok_token_label: "Ngrok Authtoken:",
         wiz_ngrok_dom_label: "Tên miền Ngrok cố định (để trống nếu dùng ngẫu nhiên):",
+        fb_gw_title: "Cổng Share Cố Định Firebase (Link Không Đổi & Ẩn IP)",
+        fb_gw_hint: "Tạo Project Firebase miễn phí bằng Gmail phụ → tải file Service Account (.json) → chọn file để app tự xuất bản cổng share cố định vĩnh viễn.",
+        fb_gw_btn_setup: "Chọn file .json & Xuất bản Cổng Share",
+        fb_gw_btn_disable: "Tắt Cổng Share",
+        fb_gw_status_off: "Chưa bật",
+        fb_gw_status_on: "Đang bật",
+        fb_gw_deploying: "Đang xuất bản lên Firebase...",
         lbl_license_pro: "Bản quyền Eclipse Pro (Lifetime)",
         btn_copy_hwid: "Copy Mã máy (HWID)",
         lbl_pro_active: "Đã kích hoạt vĩnh viễn (Lifetime Active)",
@@ -1782,6 +1821,13 @@
         wiz_anon_share_chk: "Auto-enable Anonymous Cloudflare Share Tunnel (Protects main domain)",
         wiz_ngrok_token_label: "Ngrok Authtoken:",
         wiz_ngrok_dom_label: "Static Ngrok Domain (leave blank for random free URL):",
+        fb_gw_title: "Firebase Fixed Share Gateway (Static Link & IP Masking)",
+        fb_gw_hint: "Create a free Firebase Project with a secondary Gmail → download Service Account (.json) → pick it for 1-click deployment.",
+        fb_gw_btn_setup: "Pick .json & Deploy Share Gateway",
+        fb_gw_btn_disable: "Disable Gateway",
+        fb_gw_status_off: "Inactive",
+        fb_gw_status_on: "Active",
+        fb_gw_deploying: "Deploying to Firebase...",
         lbl_license_pro: "Eclipse Pro Lifetime License",
         btn_copy_hwid: "Copy Hardware ID",
         lbl_pro_active: "Lifetime License Active",
@@ -1839,6 +1885,13 @@
         wiz_anon_share_chk: "共有リンク用に匿名Cloudflareトンネルを自動併用 (主ドメインを保護)",
         wiz_ngrok_token_label: "Ngrok Authtoken:",
         wiz_ngrok_dom_label: "Ngrok 固定ドメイン (空欄でランダムURL):",
+        fb_gw_title: "Firebase 固定共有ゲートウェイ (URL固定・IP秘匿)",
+        fb_gw_hint: "予備のGmailで無料Firebaseプロジェクトを作成し、Service Account (.json) を選択するだけで自動公開します。",
+        fb_gw_btn_setup: ".jsonを選択してゲートウェイを公開",
+        fb_gw_btn_disable: "ゲートウェイを無効化",
+        fb_gw_status_off: "未設定",
+        fb_gw_status_on: "有効",
+        fb_gw_deploying: "Firebaseへ公開中...",
         lbl_license_pro: "Eclipse Pro 永久ライセンス",
         btn_copy_hwid: "マシンIDをコピー",
         lbl_pro_active: "永久ライセンス有効",
@@ -1896,6 +1949,13 @@
         wiz_anon_share_chk: "공유 링크용 익명 Cloudflare 터널 자동 활성화",
         wiz_ngrok_token_label: "Ngrok Authtoken:",
         wiz_ngrok_dom_label: "Ngrok 고정 도메인 (비워두면 랜덤 URL):",
+        fb_gw_title: "Firebase 고정 공유 게이트웨이 (고정 링크 & IP 보호)",
+        fb_gw_hint: "보조 Gmail로 무료 Firebase 프로젝트를 만들고 Service Account (.json) 파일을 선택하면 원클릭 배포됩니다.",
+        fb_gw_btn_setup: ".json 선택 및 게이트웨이 배포",
+        fb_gw_btn_disable: "게이트웨이 끄기",
+        fb_gw_status_off: "비활성",
+        fb_gw_status_on: "활성",
+        fb_gw_deploying: "Firebase에 배포 중...",
         lbl_license_pro: "Eclipse Pro 영구 라이선스",
         btn_copy_hwid: "컴퓨터 ID 복사",
         lbl_pro_active: "영구 라이선스 활성화됨",
@@ -1953,6 +2013,13 @@
         wiz_anon_share_chk: "自动开启匿名分享隧道 (保护主域名不被泄露)",
         wiz_ngrok_token_label: "Ngrok Authtoken:",
         wiz_ngrok_dom_label: "Ngrok 固定域名 (留空使用随机域名):",
+        fb_gw_title: "Firebase 固定分享网关 (固定链接 & 隐藏真实 IP)",
+        fb_gw_hint: "使用备用 Gmail 创建免费 Firebase 项目并下载 Service Account (.json)，一键选择即可自动部署。",
+        fb_gw_btn_setup: "选择 .json 并部署分享网关",
+        fb_gw_btn_disable: "停用网关",
+        fb_gw_status_off: "未开启",
+        fb_gw_status_on: "已开启",
+        fb_gw_deploying: "正在部署到 Firebase...",
         lbl_license_pro: "Eclipse Pro 终身版授权",
         btn_copy_hwid: "复制硬件识别码",
         lbl_pro_active: "终身版已永久激活",
@@ -2010,6 +2077,13 @@
         wiz_anon_share_chk: "Анонимный туннель Cloudflare для публичных ссылок",
         wiz_ngrok_token_label: "Ngrok Authtoken:",
         wiz_ngrok_dom_label: "Постоянный домен Ngrok (пусто = случайный):",
+        fb_gw_title: "Фиксированный шлюз Firebase (Постоянная ссылка)",
+        fb_gw_hint: "Создайте бесплатный проект Firebase с запасным Gmail, скачайте Service Account (.json) и выберите файл.",
+        fb_gw_btn_setup: "Выбрать .json и развернуть",
+        fb_gw_btn_disable: "Отключить шлюз",
+        fb_gw_status_off: "Выкл",
+        fb_gw_status_on: "Вкл",
+        fb_gw_deploying: "Публикация в Firebase...",
         lbl_license_pro: "Бессрочная лицензия Pro",
         btn_copy_hwid: "Копировать код машины",
         lbl_pro_active: "Бессрочная лицензия активирована",
@@ -2067,6 +2141,13 @@
         wiz_anon_share_chk: "Activar túnel Cloudflare anónimo para enlaces compartidos",
         wiz_ngrok_token_label: "Ngrok Authtoken:",
         wiz_ngrok_dom_label: "Dominio fijo de Ngrok (vacío = aleatorio):",
+        fb_gw_title: "Pasarela Fija de Firebase (Enlace Fijo y Ocultar IP)",
+        fb_gw_hint: "Crea un proyecto Firebase gratis con un Gmail secundario, descarga Service Account (.json) y selecciónalo aquí.",
+        fb_gw_btn_setup: "Elegir .json y Publicar Pasarela",
+        fb_gw_btn_disable: "Desactivar",
+        fb_gw_status_off: "Inactivo",
+        fb_gw_status_on: "Activo",
+        fb_gw_deploying: "Publicando en Firebase...",
         lbl_license_pro: "Licencia Pro Lifetime",
         btn_copy_hwid: "Copiar ID de Máquina",
         lbl_pro_active: "Licencia Pro Activada de por vida",
@@ -2124,6 +2205,13 @@
         wiz_anon_share_chk: "Activer le tunnel Cloudflare anonyme pour les partages",
         wiz_ngrok_token_label: "Ngrok Authtoken :",
         wiz_ngrok_dom_label: "Domaine fixe Ngrok (vide = gratuit aléatoire) :",
+        fb_gw_title: "Passerelle Fixe Firebase (Lien Stable & IP Masquée)",
+        fb_gw_hint: "Créez un projet Firebase gratuit avec un Gmail secondaire, téléchargez Service Account (.json) et sélectionnez-le.",
+        fb_gw_btn_setup: "Choisir .json & Déployer",
+        fb_gw_btn_disable: "Désactiver",
+        fb_gw_status_off: "Inactif",
+        fb_gw_status_on: "Actif",
+        fb_gw_deploying: "Déploiement sur Firebase...",
         lbl_license_pro: "Licence Pro Lifetime",
         btn_copy_hwid: "Copier Identifiant Machine",
         lbl_pro_active: "Licence Pro Activée à vie",
@@ -2441,6 +2529,8 @@
         }
       }
 
+      renderFirebaseGatewayCard(state.firebase_gateway);
+
       // First run trigger
       if (state.is_first_run) {
         openSettingsModal(true);
@@ -2664,6 +2754,7 @@
       document.getElementById('modalAnonShareChk').checked = (cfg.USE_ANON_SHARE_TUNNEL !== '0');
       document.getElementById('modalNgrokTokenInput').value = cfg.NGROK_TOKEN || '';
       document.getElementById('modalNgrokDomainInput').value = cfg.NGROK_DOMAIN || '';
+      renderFirebaseGatewayCard(state.firebase_gateway);
 
       backdrop.classList.add('active');
     }
@@ -2720,6 +2811,90 @@
         updateState({ is_pro: true });
       } else {
         showToast(res && res.message ? res.message : 'Kích hoạt thất bại!', 'error');
+      }
+    }
+
+    function renderFirebaseGatewayCard(gw) {
+      const badge = document.getElementById('fbGwBadge');
+      const activeBox = document.getElementById('fbGwActiveBox');
+      const urlText = document.getElementById('fbGwUrlText');
+      const syncText = document.getElementById('fbGwSyncText');
+      const disableBtn = document.getElementById('fbGwDisableBtn');
+      if (!badge || !activeBox) return;
+
+      const enabled = Boolean(gw && gw.enabled && gw.gateway_url);
+      if (enabled) {
+        badge.textContent = t('fb_gw_status_on', 'Đang bật');
+        badge.style.color = 'var(--accent-emerald)';
+        badge.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+        badge.style.background = 'rgba(16, 185, 129, 0.12)';
+        activeBox.style.display = 'flex';
+        if (urlText) urlText.textContent = gw.gateway_url;
+        if (syncText) {
+          if (gw.last_sync_ok && gw.last_synced_url) {
+            syncText.textContent = '→ ' + gw.last_synced_url;
+            syncText.style.color = 'var(--text-muted)';
+          } else if (gw.last_error) {
+            syncText.textContent = '⚠ ' + gw.last_error;
+            syncText.style.color = 'var(--accent-rose)';
+          } else {
+            syncText.textContent = state.lang === 'vi'
+              ? '⏳ Tự đồng bộ khi Cloudflare Tunnel sẵn sàng...'
+              : '⏳ Auto-syncs when Cloudflare Tunnel connects...';
+            syncText.style.color = 'var(--text-muted)';
+          }
+        }
+        if (disableBtn) disableBtn.style.display = 'inline-flex';
+      } else {
+        badge.textContent = t('fb_gw_status_off', 'Chưa bật');
+        badge.style.color = 'var(--text-muted)';
+        badge.style.borderColor = 'var(--border-subtle)';
+        badge.style.background = 'var(--bg-surface-elevated)';
+        activeBox.style.display = 'none';
+        if (disableBtn) disableBtn.style.display = 'none';
+      }
+    }
+
+    function copyFbGatewayUrl() {
+      const gwUrl = state.firebase_gateway && state.firebase_gateway.gateway_url;
+      if (gwUrl) copyText(gwUrl);
+    }
+
+    async function pickAndSetupFirebaseGateway() {
+      const setupBtn = document.getElementById('fbGwSetupBtn');
+      const saPath = await bridgeCall('pick_firebase_sa_json');
+      if (!saPath) return;
+
+      const prevHtml = setupBtn ? setupBtn.innerHTML : '';
+      if (setupBtn) {
+        setupBtn.disabled = true;
+        setupBtn.textContent = t('fb_gw_deploying', 'Đang xuất bản lên Firebase...');
+      }
+      try {
+        const res = await bridgeCall('setup_firebase_gateway', saPath);
+        if (res && res.success) {
+          showToast((state.lang === 'vi' ? 'Đã bật Cổng Share: ' : 'Share Gateway enabled: ') + res.gateway_url, 'success');
+          const refreshed = await bridgeCall('get_state');
+          if (refreshed) updateState(refreshed);
+        } else {
+          showToast((res && res.error) ? res.error : t('toast_error', 'Error: ') + 'Firebase setup failed', 'error');
+        }
+      } catch (e) {
+        showToast(t('toast_error', 'Error: ') + String(e), 'error');
+      } finally {
+        if (setupBtn) {
+          setupBtn.disabled = false;
+          setupBtn.innerHTML = prevHtml;
+          applyLanguage(state.lang);
+        }
+      }
+    }
+
+    async function disableFirebaseGateway() {
+      const res = await bridgeCall('disable_firebase_gateway');
+      if (res && res.success) {
+        const refreshed = await bridgeCall('get_state');
+        if (refreshed) updateState(refreshed);
       }
     }
 

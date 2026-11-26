@@ -653,22 +653,35 @@ pub fn disk_usage_stats(path: &Path) -> DiskStats {
     }
 }
 
-fn build_pick_folder_child_args(out_file: &Path, initial_dir: Option<&Path>) -> Vec<OsString> {
+fn build_pick_child_args(
+    flag_prefix: &str,
+    out_file: &Path,
+    initial_dir: Option<&Path>,
+) -> Vec<OsString> {
     let mut args = vec![
-        OsString::from("--pick-folder"),
-        OsString::from("--pick-folder-out"),
+        OsString::from(flag_prefix),
+        OsString::from(format!("{flag_prefix}-out")),
         out_file.as_os_str().to_os_string(),
     ];
     if let Some(dir) = initial_dir.filter(|d| d.exists()) {
-        args.push(OsString::from("--pick-folder-init"));
+        args.push(OsString::from(format!("{flag_prefix}-init")));
         args.push(dir.as_os_str().to_os_string());
     }
     args
 }
 
-/// Opens a native OS folder selection dialog in a short-lived child process so
-/// Explorer/Shell/OneDrive DLLs never stay loaded in the main tray process.
-pub fn browse_folder_dialog(initial_dir: Option<&Path>) -> String {
+fn build_pick_folder_child_args(out_file: &Path, initial_dir: Option<&Path>) -> Vec<OsString> {
+    build_pick_child_args("--pick-folder", out_file, initial_dir)
+}
+
+fn build_pick_file_child_args(out_file: &Path, initial_dir: Option<&Path>) -> Vec<OsString> {
+    build_pick_child_args("--pick-file", out_file, initial_dir)
+}
+
+fn run_isolated_picker_dialog(
+    args_builder: impl FnOnce(&Path, Option<&Path>) -> Vec<OsString>,
+    initial_dir: Option<&Path>,
+) -> String {
     let Ok(exe) = std::env::current_exe() else {
         return String::new();
     };
@@ -685,7 +698,7 @@ pub fn browse_folder_dialog(initial_dir: Option<&Path>) -> String {
         seq
     ));
 
-    let args = build_pick_folder_child_args(&tmp_file, initial_dir);
+    let args = args_builder(&tmp_file, initial_dir);
     let mut cmd = Command::new(&exe);
     cmd.args(&args)
         .stdin(Stdio::null())
@@ -711,6 +724,18 @@ pub fn browse_folder_dialog(initial_dir: Option<&Path>) -> String {
             .to_string_lossy()
             .into_owned()
     }
+}
+
+/// Opens a native OS folder selection dialog in a short-lived child process so
+/// Explorer/Shell/OneDrive DLLs never stay loaded in the main tray process.
+pub fn browse_folder_dialog(initial_dir: Option<&Path>) -> String {
+    run_isolated_picker_dialog(build_pick_folder_child_args, initial_dir)
+}
+
+/// Opens a native OS `.json` file selection dialog in a short-lived child process
+/// for picking a Firebase Service Account key without retaining Explorer DLLs.
+pub fn browse_json_file_dialog(initial_dir: Option<&Path>) -> String {
+    run_isolated_picker_dialog(build_pick_file_child_args, initial_dir)
 }
 
 /// Advises the OS to trim unused working set pages from the current process.
@@ -866,6 +891,13 @@ mod tests {
         let nonexistent = Path::new("/definitely/does/not/exist_eclipse_test_dir");
         let args_no_init = build_pick_folder_child_args(out, Some(nonexistent));
         assert_eq!(args_no_init.len(), 3);
+
+        let file_args = build_pick_file_child_args(out, Some(&existing));
+        assert_eq!(file_args[0], OsString::from("--pick-file"));
+        assert_eq!(file_args[1], OsString::from("--pick-file-out"));
+        assert_eq!(file_args[2], OsString::from("/tmp/out.txt"));
+        assert_eq!(file_args[3], OsString::from("--pick-file-init"));
+        assert_eq!(file_args[4], existing.as_os_str().to_os_string());
     }
 
     #[test]

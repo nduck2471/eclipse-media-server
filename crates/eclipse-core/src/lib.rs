@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod db;
+pub mod firebase_gateway;
 pub mod license;
 pub mod models;
 pub mod sandbox;

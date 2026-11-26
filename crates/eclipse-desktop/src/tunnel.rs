@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use eclipse_core::config::{get_lan_ip_address, read_env_file};
 use eclipse_core::db::{set_setting, DbPool};
+use eclipse_core::firebase_gateway::{parse_service_account, sync_tunnel_url_to_firestore};
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
 use tokio::task::JoinHandle;
@@ -151,10 +152,72 @@ fn persist_runtime_domains(
     });
 }
 
+fn maybe_sync_firebase_gateway(env_path: &Path, url: &str, status_ref: Option<&Arc<RwLock<FirebaseSyncStatus>>>) {
+    let cfg = read_env_file(env_path);
+    let gw_url = cfg
+        .get("FIREBASE_SHARE_GATEWAY_URL")
+        .map(|s| s.trim())
+        .unwrap_or("");
+    let sa_path = cfg
+        .get("FIREBASE_SA_PATH")
+        .map(|s| s.trim())
+        .unwrap_or("");
+    if gw_url.is_empty() || sa_path.is_empty() || !url.contains("trycloudflare.com") {
+        return;
+    }
+    let sa_path_buf = PathBuf::from(sa_path);
+    let url_owned = url.to_string();
+    let status_clone = status_ref.cloned();
+    tokio::spawn(async move {
+        let sa = match parse_service_account(&sa_path_buf) {
+            Ok(s) => s,
+            Err(e) => {
+                warn!("Firebase SA invalid ({}): {e}", sa_path_buf.display());
+                if let Some(st) = status_clone {
+                    if let Ok(mut g) = st.write() {
+                        g.last_sync_ok = false;
+                        g.last_error = e;
+                    }
+                }
+                return;
+            }
+        };
+        let Ok(client) = reqwest::Client::builder()
+            .timeout(Duration::from_secs(12))
+            .build()
+        else {
+            return;
+        };
+        match sync_tunnel_url_to_firestore(&client, &sa, &url_owned).await {
+            Ok(()) => {
+                info!("Firebase Share Gateway synced -> {url_owned}");
+                if let Some(st) = status_clone {
+                    if let Ok(mut g) = st.write() {
+                        g.last_synced_url = url_owned;
+                        g.last_sync_ok = true;
+                        g.last_error.clear();
+                    }
+                }
+            }
+            Err(e) => {
+                warn!("Firebase Share Gateway sync failed: {e}");
+                if let Some(st) = status_clone {
+                    if let Ok(mut g) = st.write() {
+                        g.last_sync_ok = false;
+                        g.last_error = e;
+                    }
+                }
+            }
+        }
+    });
+}
+
 fn spawn_cloudflared_log_scanner<R>(
     stream: R,
     db: Arc<DbPool>,
     live_url: Arc<RwLock<Option<String>>>,
+    env_path: PathBuf,
+    fb_status: Arc<RwLock<FirebaseSyncStatus>>,
     is_secondary_share: bool,
 ) -> JoinHandle<()>
 where
@@ -172,12 +235,14 @@ where
                     if is_secondary_share {
                         info!("Cloudflare anonymous share tunnel ready: {url}");
                         persist_runtime_domains(&db, Some(&url), None);
+                        maybe_sync_firebase_gateway(&env_path, &url, Some(&fb_status));
                     } else {
                         info!("Cloudflare Quick Tunnel ready: {url}");
                         if let Ok(mut guard) = live_url.write() {
                             *guard = Some(url.clone());
                         }
                         persist_runtime_domains(&db, Some(&url), Some(&url));
+                        maybe_sync_firebase_gateway(&env_path, &url, Some(&fb_status));
                     }
                 }
             }
@@ -185,10 +250,18 @@ where
     })
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct FirebaseSyncStatus {
+    pub last_synced_url: String,
+    pub last_sync_ok: bool,
+    pub last_error: String,
+}
+
 pub struct TunnelSupervisor {
     children: Arc<Mutex<Vec<Child>>>,
     tasks: Vec<JoinHandle<()>>,
     live_url: Arc<RwLock<Option<String>>>,
+    firebase_status: Arc<RwLock<FirebaseSyncStatus>>,
 }
 
 impl Default for TunnelSupervisor {
@@ -203,6 +276,20 @@ impl TunnelSupervisor {
             children: Arc::new(Mutex::new(Vec::new())),
             tasks: Vec::new(),
             live_url: Arc::new(RwLock::new(None)),
+            firebase_status: Arc::new(RwLock::new(FirebaseSyncStatus::default())),
+        }
+    }
+
+    pub fn firebase_status(&self) -> FirebaseSyncStatus {
+        self.firebase_status
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+    }
+
+    pub fn set_firebase_status(&self, status: FirebaseSyncStatus) {
+        if let Ok(mut g) = self.firebase_status.write() {
+            *g = status;
         }
     }
 
@@ -256,7 +343,7 @@ impl TunnelSupervisor {
                 }
                 if use_anon_share {
                     persist_runtime_domains(&db, None, Some(&admin));
-                    self.spawn_cloudflared(app_dir, port, db, true);
+                    self.spawn_cloudflared(app_dir, env_path, port, db, true);
                 } else {
                     persist_runtime_domains(&db, Some(&admin), Some(&admin));
                 }
@@ -270,11 +357,11 @@ impl TunnelSupervisor {
                     .get("NGROK_DOMAIN")
                     .map(|s| s.trim().to_string())
                     .unwrap_or_default();
-                self.spawn_ngrok(app_dir, port, db, &token, &domain, use_anon_share)
+                self.spawn_ngrok(app_dir, env_path, port, db, &token, &domain, use_anon_share)
                     .await;
             }
             _ => {
-                self.spawn_cloudflared(app_dir, port, db, false);
+                self.spawn_cloudflared(app_dir, env_path, port, db, false);
             }
         }
     }
@@ -282,6 +369,7 @@ impl TunnelSupervisor {
     fn spawn_cloudflared(
         &mut self,
         app_dir: &Path,
+        env_path: &Path,
         port: u16,
         db: Arc<DbPool>,
         is_secondary_share: bool,
@@ -317,6 +405,8 @@ impl TunnelSupervisor {
                 stdout,
                 db.clone(),
                 self.live_url.clone(),
+                env_path.to_path_buf(),
+                self.firebase_status.clone(),
                 is_secondary_share,
             ));
         }
@@ -325,6 +415,8 @@ impl TunnelSupervisor {
                 stderr,
                 db,
                 self.live_url.clone(),
+                env_path.to_path_buf(),
+                self.firebase_status.clone(),
                 is_secondary_share,
             ));
         }
@@ -335,6 +427,7 @@ impl TunnelSupervisor {
     async fn spawn_ngrok(
         &mut self,
         app_dir: &Path,
+        env_path: &Path,
         port: u16,
         db: Arc<DbPool>,
         token: &str,
@@ -343,7 +436,7 @@ impl TunnelSupervisor {
     ) {
         let Some(bin) = find_ngrok_binary(app_dir) else {
             warn!("ngrok binary not found; falling back to Cloudflare Quick Tunnel");
-            self.spawn_cloudflared(app_dir, port, db, false);
+            self.spawn_cloudflared(app_dir, env_path, port, db, false);
             return;
         };
 
@@ -385,7 +478,7 @@ impl TunnelSupervisor {
             }
             if use_anon_share {
                 persist_runtime_domains(&db, None, Some(&admin));
-                self.spawn_cloudflared(app_dir, port, db, true);
+                self.spawn_cloudflared(app_dir, env_path, port, db, true);
             } else {
                 persist_runtime_domains(&db, Some(&admin), Some(&admin));
             }

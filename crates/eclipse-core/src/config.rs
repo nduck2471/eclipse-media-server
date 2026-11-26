@@ -508,7 +508,19 @@ pub fn get_active_admin_domain(
     }
 }
 
-/// Resolves the active public Share link domain, supporting Dual Domain Isolation (`USE_ANON_SHARE_TUNNEL`).
+/// Returns the configured fixed Firebase Share Gateway origin (`https://...`), if valid.
+pub fn get_firebase_share_gateway_url(env_path: &Path) -> String {
+    let cfg = read_env_file(env_path);
+    let raw = cfg_or_env(&cfg, "FIREBASE_SHARE_GATEWAY_URL", "");
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.starts_with("https://") && trimmed.len() > "https://".len() {
+        trimmed.to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// Resolves the active public Share link domain, supporting Firebase Fixed Share Gateway and Dual Domain Isolation (`USE_ANON_SHARE_TUNNEL`).
 pub fn get_active_share_domain(
     env_path: &Path,
     server_port: u16,
@@ -528,6 +540,12 @@ pub fn get_active_share_domain(
         } else {
             lan
         };
+    }
+
+    let fb_gateway = cfg_or_env(&cfg, "FIREBASE_SHARE_GATEWAY_URL", "");
+    let fb_trimmed = fb_gateway.trim().trim_end_matches('/');
+    if fb_trimmed.starts_with("https://") && fb_trimmed.len() > "https://".len() {
+        return fb_trimmed.to_string();
     }
 
     if mode == "cloudflare" {
@@ -1198,6 +1216,94 @@ mod tests {
             from_other_cwd.templates_dir,
             clean_windows_path(repo.join("templates"))
         );
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_firebase_share_gateway_domain_precedence() {
+        let base = std::env::temp_dir().join(format!(
+            "eclipse_cfg_fb_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&base).unwrap();
+        let env_path = base.join(".env");
+
+        fs::write(
+            &env_path,
+            "TUNNEL_MODE=custom\nCUSTOM_DOMAIN=admin.example.com\nFIREBASE_SHARE_GATEWAY_URL=https://img-box-9041.web.app/\n",
+        )
+        .unwrap();
+
+        assert_eq!(
+            get_firebase_share_gateway_url(&env_path),
+            "https://img-box-9041.web.app"
+        );
+        assert_eq!(
+            get_active_share_domain(
+                &env_path,
+                8443,
+                "http://127.0.0.1:8443",
+                "https://live.trycloudflare.com",
+                "https://live.trycloudflare.com"
+            ),
+            "https://img-box-9041.web.app"
+        );
+        // Admin domain must stay strictly isolated from Firebase share gateway
+        assert_eq!(
+            get_active_admin_domain(
+                &env_path,
+                8443,
+                "http://127.0.0.1:8443",
+                "https://live.trycloudflare.com"
+            ),
+            "https://admin.example.com"
+        );
+
+        // Cloudflare mode still uses Firebase share gateway for shares, trycloudflare for admin
+        fs::write(
+            &env_path,
+            "TUNNEL_MODE=cloudflare\nFIREBASE_SHARE_GATEWAY_URL=https://img-box-9041.web.app\n",
+        )
+        .unwrap();
+        assert_eq!(
+            get_active_share_domain(
+                &env_path,
+                8443,
+                "http://127.0.0.1:8443",
+                "https://live.trycloudflare.com",
+                "https://live.trycloudflare.com"
+            ),
+            "https://img-box-9041.web.app"
+        );
+        assert_eq!(
+            get_active_admin_domain(
+                &env_path,
+                8443,
+                "http://127.0.0.1:8443",
+                "https://live.trycloudflare.com"
+            ),
+            "https://live.trycloudflare.com"
+        );
+
+        // LAN mode ignores Firebase gateway and returns LAN/loopback URL
+        fs::write(
+            &env_path,
+            "TUNNEL_MODE=lan\nFIREBASE_SHARE_GATEWAY_URL=https://img-box-9041.web.app\n",
+        )
+        .unwrap();
+        let lan_share = get_active_share_domain(
+            &env_path,
+            8443,
+            "http://127.0.0.1:8443",
+            "https://live.trycloudflare.com",
+            "https://live.trycloudflare.com",
+        );
+        assert!(lan_share.starts_with("http://") && lan_share.ends_with(":8443"));
 
         let _ = fs::remove_dir_all(&base);
     }
