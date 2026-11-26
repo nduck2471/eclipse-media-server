@@ -559,6 +559,24 @@
       background-color: rgba(9, 9, 11, 0.96) !important;
       color: #f5ede0;
     }
+    #lbPrevBtn,
+    #lbNextBtn {
+      position: absolute !important;
+      top: 50% !important;
+      margin-top: -22px;
+      background-color: rgba(17, 17, 20, 0.82) !important;
+      backdrop-filter: blur(8px);
+    }
+    #lbPrevBtn:hover,
+    #lbNextBtn:hover {
+      background-color: #18181c !important;
+    }
+    #lbPrevBtn { left: 20px !important; right: auto !important; }
+    #lbNextBtn { right: 20px !important; left: auto !important; }
+    @media (max-width: 640px) {
+      #lbPrevBtn { left: 10px !important; }
+      #lbNextBtn { right: 10px !important; }
+    }
     #lightbox .bg-slate-900,
     #lightbox .bg-slate-900\/90,
     #lightbox .bg-slate-900\/75 {
@@ -968,14 +986,14 @@
 
     <div id="lbTouchZone" class="flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden relative select-none touch-none">
       <button id="lbPrevBtn" onclick="event.stopPropagation(); navigateLightbox(-1)"
-        class="absolute left-3 sm:left-6 z-20 w-11 h-11 rounded-full bg-[#111114]/85 hover:bg-[#18181c] border border-[#d4a359]/35 text-[#d4a359] hover:text-white flex items-center justify-center shadow-xl text-lg font-bold active:scale-90 transition">
+        class="absolute left-4 z-20 w-11 h-11 rounded-full bg-[#111114]/90 hover:bg-[#18181c] border border-[#d4a359]/35 text-[#d4a359] hover:text-white flex items-center justify-center shadow-xl text-lg font-bold active:scale-90 transition">
         ‹
       </button>
 
       <div id="lbContent" class="w-full h-full flex items-center justify-center overflow-hidden swipe-transition"></div>
 
       <button id="lbNextBtn" onclick="event.stopPropagation(); navigateLightbox(1)"
-        class="absolute right-3 sm:right-6 z-20 w-11 h-11 rounded-full bg-[#111114]/85 hover:bg-[#18181c] border border-[#d4a359]/35 text-[#d4a359] hover:text-white flex items-center justify-center shadow-xl text-lg font-bold active:scale-90 transition">
+        class="absolute right-4 z-20 w-11 h-11 rounded-full bg-[#111114]/90 hover:bg-[#18181c] border border-[#d4a359]/35 text-[#d4a359] hover:text-white flex items-center justify-center shadow-xl text-lg font-bold active:scale-90 transition">
         ›
       </button>
 

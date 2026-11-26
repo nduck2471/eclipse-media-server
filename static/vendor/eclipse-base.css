@@ -190,3 +190,14 @@ html.light-mode ::-webkit-scrollbar-thumb:hover {
   -moz-appearance: none;
   appearance: none;
 }
+
+.left-3 { left: 0.75rem; }
+.right-3 { right: 0.75rem; }
+.left-6 { left: 1.5rem; }
+.right-6 { right: 1.5rem; }
+@media (min-width: 640px) {
+  .sm\:left-6 { left: 1.5rem; }
+  .sm\:right-6 { right: 1.5rem; }
+  .sm\:left-7 { left: 1.75rem; }
+  .sm\:right-7 { right: 1.75rem; }
+}
