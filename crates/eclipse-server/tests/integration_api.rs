@@ -1563,3 +1563,92 @@ async fn test_firebase_share_gateway_domain_and_admin_isolation() {
     assert_eq!(ds_j["public_share_domain"], "https://img-box-9041.web.app");
     assert_eq!(ds_j["admin_private_domain"], "https://admin.private.example");
 }
+
+#[tokio::test]
+async fn test_recent_flexible_refresh_and_host_switch_tag_isolation() {
+    let fx = TempFixture::new("recent_switch");
+    let alt_root = fx.base().join("media_host_b");
+    fs::create_dir_all(&alt_root).unwrap();
+    fs::write(alt_root.join("hostb.png"), b"pngb").unwrap();
+
+    let (_state, app) = setup_app(&fx, "");
+    let token = login_token(&app).await;
+
+    // Create a tag in Host A
+    let ct_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/tags")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"name":"HostATagOnly"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ct_r.status(), StatusCode::OK);
+
+    // Recent files must accept refresh=1 for all/24h/image/video without 400 Bad Request
+    for uri in [
+        "/api/fs/recent?limit=150&refresh=1",
+        "/api/fs/recent?limit=150&refresh=1&hours=24",
+        "/api/fs/recent?limit=150&refresh=1&media_type=image",
+        "/api/fs/recent?limit=150&refresh=1&media_type=video",
+    ] {
+        let rec_r = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(uri)
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(rec_r.status(), StatusCode::OK, "failed recent query: {uri}");
+    }
+
+    // Switch host root_dir via POST /api/system/settings
+    let sw_body = json!({ "root_dir": alt_root.to_string_lossy().into_owned() }).to_string();
+    let sw_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/settings")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(sw_body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sw_r.status(), StatusCode::OK);
+
+    // Tags on Host B must be completely empty (Host A tags must not leak)
+    let tags_r = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/tags")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(tags_r.status(), StatusCode::OK);
+    let tags_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(tags_r.into_body(), 1024 * 16)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        tags_j.as_array().unwrap().len(),
+        0,
+        "Host A tags leaked into Host B"
+    );
+}

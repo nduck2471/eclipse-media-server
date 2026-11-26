@@ -1453,8 +1453,16 @@
 
     /* Solar Cream Light Theme overrides for Studio components */
     body[data-theme="light"] .bg-\[\#0d0d10\],
-    body[data-theme="light"] .bg-\[\#09090b\] {
+    body[data-theme="light"] .bg-\[\#09090b\],
+    body[data-theme="light"] .bg-\[\#09090b\]\/80,
+    body[data-theme="light"] .bg-\[\#09090b\]\/85,
+    body[data-theme="light"] .bg-\[\#09090b\]\/90 {
       background-color: #fcfbf9 !important;
+    }
+    body[data-theme="light"] .cc-surface-card {
+      background-color: #faf8f5 !important;
+      border-color: #e7e5e4 !important;
+      color: #1c1917 !important;
     }
     body[data-theme="light"] .bg-\[\#111114\],
     body[data-theme="light"] .bg-\[\#111114\]\/95 {
@@ -1476,12 +1484,60 @@
       color: #c25e1a !important;
     }
     body[data-theme="light"] .text-\[\#9e988f\] {
-      color: #78716c !important;
+      color: #57534e !important;
     }
     body[data-theme="light"] .text-\[\#d4a359\],
     body[data-theme="light"] .text-\[\#d4a359\]\/85,
     body[data-theme="light"] .text-\[\#d48149\] {
       color: #9a3412 !important;
+    }
+    body[data-theme="light"] .text-emerald-300,
+    body[data-theme="light"] .text-emerald-400 {
+      color: #047857 !important;
+    }
+    body[data-theme="light"] .bg-emerald-500\/20,
+    body[data-theme="light"] .bg-emerald-600\/20 {
+      background-color: rgba(16, 185, 129, 0.14) !important;
+      border-color: rgba(5, 150, 105, 0.35) !important;
+    }
+    body[data-theme="light"] .hover\:bg-emerald-600\/30:hover {
+      background-color: rgba(16, 185, 129, 0.24) !important;
+    }
+    body[data-theme="light"] .text-cyan-300,
+    body[data-theme="light"] .text-cyan-400 {
+      color: #0369a1 !important;
+    }
+    body[data-theme="light"] .bg-cyan-950\/60 {
+      background-color: #e0f2fe !important;
+      border-color: #bae6fd !important;
+    }
+    body[data-theme="light"] .text-amber-300,
+    body[data-theme="light"] .text-amber-300\/90,
+    body[data-theme="light"] .text-amber-400 {
+      color: #b45309 !important;
+    }
+    body[data-theme="light"] .bg-slate-950\/85,
+    body[data-theme="light"] .bg-slate-950\/90,
+    body[data-theme="light"] .bg-slate-900 {
+      background-color: #f5f5f4 !important;
+      color: #1c1917 !important;
+    }
+    body[data-theme="light"] .bg-slate-700 {
+      background-color: #e7e5e4 !important;
+      color: #1c1917 !important;
+    }
+    body[data-theme="light"] .bg-slate-700:hover,
+    body[data-theme="light"] .hover\:bg-slate-600:hover {
+      background-color: #d6d3d1 !important;
+    }
+    body[data-theme="light"] .bg-rose-950\/80 {
+      background-color: #ffe4e6 !important;
+      color: #be123c !important;
+      border-color: #fda4af !important;
+    }
+    body[data-theme="light"] .bg-rose-950\/80:hover {
+      background-color: #e11d48 !important;
+      color: #ffffff !important;
     }
     body[data-theme="light"] .card-fmt {
       background-color: rgba(255, 255, 255, 0.92) !important;
@@ -1760,7 +1816,7 @@
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
       <!-- Ô tìm kiếm nhỏ gọn (Inline search) -->
       <div class="relative flex items-center">
-        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-white/10 bg-[#09090b] text-xs w-32 sm:w-44 md:w-56 focus-within:w-64 focus-within:border-[#d4a359] transition-all">
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-white/10 bg-[#09090b] text-xs w-36 sm:w-48 md:w-64 focus-within:w-72 focus-within:border-[#d4a359] transition-all">
           <i data-lucide="search" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i>
           <input id="searchInput" type="text" data-i18n-placeholder="search_placeholder" placeholder="Tìm tệp, EXIF, tag..."
             class="w-full bg-transparent text-xs text-[#f5ede0] focus:outline-none min-w-0"
@@ -1835,13 +1891,29 @@
             <div class="text-[10px] text-[#9e988f] mb-1.5 font-semibold uppercase tracking-wider">Sắp xếp theo</div>
             <div class="relative">
               <select id="sortBySelect" onchange="onSortPrefChange(this.value)"
-                class="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#f5ede0] font-medium focus:outline-none focus:border-[#d4a359] appearance-none pr-7">
+                class="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#f5ede0] font-medium focus:outline-none focus:border-[#d4a359] appearance-none pr-7 cursor-pointer">
                 <option value="name_asc" class="bg-[#111114]" data-i18n="sort_name_asc">Tên (A → Z)</option>
                 <option value="name_desc" class="bg-[#111114]" data-i18n="sort_name_desc">Tên (Z → A)</option>
                 <option value="date_desc" class="bg-[#111114]" data-i18n="sort_date_desc">Mới nhất</option>
                 <option value="date_asc" class="bg-[#111114]" data-i18n="sort_date_asc">Cũ nhất</option>
                 <option value="size_desc" class="bg-[#111114]" data-i18n="sort_size_desc">Lớn nhất</option>
                 <option value="size_asc" class="bg-[#111114]" data-i18n="sort_size_asc">Nhỏ nhất</option>
+              </select>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-[#9e988f] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+          </div>
+
+          <!-- 2B. Nhóm theo thể loại (kiểu File Explorer) -->
+          <div class="mb-3">
+            <div class="text-[10px] text-[#9e988f] mb-1.5 font-semibold uppercase tracking-wider" data-i18n="group_by">Nhóm theo</div>
+            <div class="relative">
+              <select id="groupBySelect" onchange="onGroupPrefChange(this.value)"
+                class="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#f5ede0] font-medium focus:outline-none focus:border-[#d4a359] appearance-none pr-7 cursor-pointer">
+                <option value="none" class="bg-[#111114]" selected data-i18n="group_none">Không nhóm</option>
+                <option value="type" class="bg-[#111114]" data-i18n="group_type">Thể loại (Ảnh / Video / Nhạc...)</option>
+                <option value="month" class="bg-[#111114]" data-i18n="group_month">Tháng chụp</option>
+                <option value="tag" class="bg-[#111114]">Thẻ Tag</option>
+                <option value="size" class="bg-[#111114]" data-i18n="group_size">Dung lượng</option>
               </select>
               <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-[#9e988f] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
             </div>
@@ -1871,15 +1943,7 @@
             </div>
           </div>
 
-          <div class="hidden">
-            <select id="groupBySelect" onchange="onGroupPrefChange(this.value)">
-              <option value="none" selected>Không nhóm</option>
-              <option value="type">Loại tệp</option>
-              <option value="tag">Thẻ Tag</option>
-              <option value="size">Dung lượng</option>
-            </select>
-            <button id="viewModeBtn" onclick="toggleViewMode()"></button>
-          </div>
+          <button id="viewModeBtn" onclick="toggleViewMode()" class="hidden"></button>
         </div>
       </div>
 
@@ -2442,7 +2506,7 @@
           </label>
           <label class="flex items-center gap-2 cursor-pointer text-[#9e988f] hover:text-[#f5ede0]">
             <input id="shareHideName" type="checkbox" checked class="w-4 h-4 rounded accent-[#c25e1a]" />
-            <span data-i18n="share_hide_name">Ẩn tên tệp gốc</span>
+            <span data-i18n="share_hide_name">Share ẩn danh (Ẩn tên file & logo)</span>
           </label>
         </div>
 
@@ -5269,7 +5333,7 @@
       lastRecentFetchTime = now;
 
       try {
-        const url = force ? "/api/fs/recent?limit=16&refresh=1" : "/api/fs/recent?limit=16";
+        const url = force ? "/api/fs/recent?limit=16&refresh=true" : "/api/fs/recent?limit=16";
         const res = await api(url);
         const items = res.items || [];
         cachedRecentRootItems = items;
@@ -5385,7 +5449,7 @@
       const shelf = document.getElementById("rootRecentShelf");
       if (shelf) shelf.classList.add("hidden");
 
-      let qParams = new URLSearchParams({ limit: "150", refresh: "1" });
+      let qParams = new URLSearchParams({ limit: "150", refresh: "true" });
       let title = "Toàn bộ tệp mới cập nhật";
       if (filterType === "today") {
         qParams.set("hours", "24");
@@ -6001,7 +6065,6 @@
       const thumbUrl = `/api/media/thumb?path=${encodeURIComponent(item.rel_path)}&size=sm&token=${encodeURIComponent(AUTH_TOKEN)}`;
       const streamUrl = `/api/media/stream?path=${encodeURIComponent(item.rel_path)}&token=${encodeURIComponent(AUTH_TOKEN)}`;
       const folderDropAttr = item.is_dir ? `data-folder-drop-path="${escPath}"` : "";
-      const fmtBadge = getItemFormatBadge(item);
       const leftBottomTxt = item.exif_camera
         ? `${item.exif_camera.split(" ").slice(-2).join(" ")}`
         : (item.is_dir ? "FOLDER" : String(item.media_type || "FILE").toUpperCase());
@@ -6056,7 +6119,6 @@
               class="select-btn w-6 h-6 rounded-lg ${isSelected ? 'bg-[#c25e1a] text-white border-[#d4a359]' : 'bg-[#09090b]/85 text-[#e2ded6] border-white/15'} flex items-center justify-center border shadow-sm">
               ${iconSvg("check", "w-3.5 h-3.5")}
             </button>
-            <span class="card-fmt text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#09090b]/90 text-[#d4a359] border border-white/10 shadow-sm pointer-events-none">${escapeHtml(fmtBadge)}</span>
           </div>
 
           <div class="absolute top-2 right-2 z-10 flex items-center">
@@ -6095,7 +6157,6 @@
       const escName = (item.name || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       const safeName = escapeHtml(item.name);
       const folderDropAttr = item.is_dir ? `data-folder-drop-path="${escPath}"` : "";
-      const fmtBadge = getItemFormatBadge(item);
       const tagsHtml = (item.tags || []).map(t =>
         `<span class="eclipse-tag-pill px-2 py-0.5 rounded-md text-[10px] font-bold text-white select-none" style="background:${ensureContrastSafeTagColor(t.color)}">#${escapeHtml(t.name)}</span>`
       ).join("");
@@ -6117,7 +6178,6 @@
           <div class="truncate">
             <div class="flex items-center gap-2">
               <p class="card-title text-xs sm:text-sm font-semibold text-[#f5ede0] group-hover:text-[#d4a359] truncate transition">${safeName}</p>
-              <span class="card-fmt text-[10px] font-mono font-semibold px-1.5 py-0.2 rounded bg-[#09090b]/90 text-[#d4a359] border border-white/10 shrink-0">${escapeHtml(fmtBadge)}</span>
             </div>
             <p class="text-[11px] text-[#9e988f] font-mono mt-0.5">${item.is_dir ? `${item.item_count || 0} mục bên trong` : formatBytes(item.size)} ${item.exif_camera ? '• ' + escapeHtml(item.exif_camera) : ''} ${item.exif_date ? '• ' + escapeHtml(item.exif_date) : ''}</p>
           </div>

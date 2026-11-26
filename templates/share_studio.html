@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Tệp chia sẻ" />
   <title>Nội dung được chia sẻ</title>
-  <link rel="icon" type="image/png" href="/icons/eclipse_logo.png" />
-  <link rel="apple-touch-icon" href="/icons/eclipse_logo.png" />
+  <link id="shareFavicon" rel="icon" type="image/png" href="/icons/eclipse_logo.png" />
+  <link id="shareAppleIcon" rel="apple-touch-icon" href="/icons/eclipse_logo.png" />
   <link rel="stylesheet" href="/vendor/eclipse-offline.css?v=20261118_v24" />
   <link rel="stylesheet" href="/vendor/eclipse-base.css?v=20261118_v24" />
   <script src="/vendor/lucide-offline.js?v=20261118_v24"></script>
@@ -145,13 +145,40 @@
     body[data-theme] .text-slate-500 { color: var(--th-text-muted) !important; }
 
     /* Muted Solar Brand Utility Classes */
-    .bg-\[\#09090b\] { background-color: #09090b !important; }
-    .bg-\[\#09090b\]\/90 { background-color: rgba(9, 9, 11, 0.90) !important; }
-    .bg-\[\#09090b\]\/85 { background-color: rgba(9, 9, 11, 0.85) !important; }
-    .bg-\[\#09090b\]\/80 { background-color: rgba(9, 9, 11, 0.80) !important; }
-    .bg-\[\#0d0d10\] { background-color: #0d0d10 !important; }
-    .bg-\[\#111114\] { background-color: #111114 !important; }
-    .bg-\[\#18181c\] { background-color: #18181c !important; }
+    .bg-\[\#09090b\] { background-color: #09090b; }
+    .bg-\[\#09090b\]\/90 { background-color: rgba(9, 9, 11, 0.90); }
+    .bg-\[\#09090b\]\/85 { background-color: rgba(9, 9, 11, 0.85); }
+    .bg-\[\#09090b\]\/80 { background-color: rgba(9, 9, 11, 0.80); }
+    .bg-\[\#0d0d10\] { background-color: #0d0d10; }
+    .bg-\[\#111114\] { background-color: #111114; }
+    .bg-\[\#18181c\] { background-color: #18181c; }
+    body[data-theme="light"],
+    body[data-theme="light"] main,
+    body[data-theme="light"] .bg-\[\#09090b\],
+    body[data-theme="light"] .bg-\[\#0d0d10\] {
+      background-color: var(--th-bg-body) !important;
+    }
+    body[data-theme="light"] .bg-\[\#09090b\]\/90,
+    body[data-theme="light"] .bg-\[\#09090b\]\/85,
+    body[data-theme="light"] .bg-\[\#09090b\]\/80 {
+      background-color: rgba(248, 250, 252, 0.92) !important;
+    }
+    body[data-theme="light"] .bg-\[\#111114\],
+    body[data-theme="light"] .bg-\[\#111114\]\/95 {
+      background-color: #ffffff !important;
+    }
+    body[data-theme="light"] .bg-\[\#18181c\] {
+      background-color: #f1f5f9 !important;
+    }
+    body[data-theme="light"] .hover\:bg-\[\#151518\]:hover {
+      background-color: #f8fafc !important;
+    }
+    body[data-theme="light"] .border-white\/5,
+    body[data-theme="light"] .border-white\/10,
+    body[data-theme="light"] .border-white\/\[0\.06\],
+    body[data-theme="light"] .border-white\/\[0\.08\] {
+      border-color: #e2e8f0 !important;
+    }
     .bg-\[\#c25e1a\] { background-color: var(--th-accent) !important; }
     .hover\:bg-\[\#d46d27\]:hover { background-color: var(--th-accent-hover) !important; }
     .hover\:bg-\[\#c25e1a\]:hover { background-color: var(--th-accent) !important; }
@@ -751,14 +778,27 @@
   <header class="studio-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 z-30">
     <!-- Left: Muted Solar Eclipse SVG emblem + Title + Badges + Countdown + Inline Breadcrumb -->
     <div class="flex items-center gap-2.5 min-w-0 flex-1 sm:flex-initial">
-      <div class="w-10 h-10 rounded-2xl bg-[#09090b] border border-[#d4a359]/30 p-1 flex items-center justify-center shrink-0 shadow-md" title="EclipseDrive Share Studio">
+      <div id="studioLogoBox" class="w-10 h-10 rounded-2xl bg-[#09090b] border border-[#d4a359]/30 p-1 flex items-center justify-center shrink-0 shadow-md" title="EclipseDrive Share Studio">
         <img src="/icons/eclipse_logo.png" alt="EclipseDrive" class="w-full h-full object-contain rounded-xl" />
       </div>
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h1 id="studioTitle" class="font-bold text-sm sm:text-base tracking-tight text-[#f5ede0] truncate max-w-[200px] sm:max-w-xs">Nội dung được chia sẻ</h1>
           <span id="e2eeBadge" class="hidden text-[10px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-semibold shrink-0 items-center gap-1"><i data-lucide="shield" class="w-3 h-3 text-emerald-300 inline-flex"></i> E2EE</span>
-          <span class="opacity-40 hidden md:inline">/</span>
+          <div id="shareNavButtons" class="flex items-center gap-1 shrink-0">
+            <button type="button" id="shareBtnBack" onclick="shareGoBack()" disabled title="Quay lại (Alt + ←)" aria-label="Quay lại"
+              class="studio-ctrl-pill w-7 h-7 rounded-lg flex items-center justify-center transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" id="shareBtnForward" onclick="shareGoForward()" disabled title="Tiến tới (Alt + →)" aria-label="Tiến tới"
+              class="studio-ctrl-pill w-7 h-7 rounded-lg flex items-center justify-center transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer">
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" id="shareBtnUp" onclick="shareGoUp()" disabled title="Lên thư mục cha (Backspace)" aria-label="Lên thư mục cha"
+              class="studio-ctrl-pill w-7 h-7 rounded-lg flex items-center justify-center transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer">
+              <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
           <div id="breadcrumb" class="flex items-center gap-1 overflow-x-auto custom-scroll text-xs max-w-[260px] sm:max-w-md"></div>
         </div>
         <p id="countdownText" class="text-[11px] font-mono text-[#9e988f] truncate mt-0.5">⏳ Đang tính thời gian...</p>
@@ -1253,12 +1293,75 @@
       bar.classList.remove("hidden");
     }
 
+    let navHistory = [];
+    let navForwardStack = [];
+    const ANON_BLANK_ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 8 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E";
+
+    function updateShareNavButtons() {
+      const wrap = document.getElementById("shareNavButtons");
+      const btnBack = document.getElementById("shareBtnBack");
+      const btnFwd = document.getElementById("shareBtnForward");
+      const btnUp = document.getElementById("shareBtnUp");
+      if (wrap) {
+        wrap.classList.toggle("hidden", Boolean(shareMeta && shareMeta.is_single_file));
+      }
+      if (btnBack) btnBack.disabled = navHistory.length === 0;
+      if (btnFwd) btnFwd.disabled = navForwardStack.length === 0;
+      if (btnUp) btnUp.disabled = !currentDir;
+    }
+
+    function shareGoBack() {
+      if (!navHistory.length) return;
+      const prev = navHistory.pop();
+      navForwardStack.push(currentDir);
+      loadSharedDirectory(prev, { addToHistory: false, pushState: true });
+    }
+
+    function shareGoForward() {
+      if (!navForwardStack.length) return;
+      const next = navForwardStack.pop();
+      navHistory.push(currentDir);
+      loadSharedDirectory(next, { addToHistory: false, pushState: true });
+    }
+
+    function shareGoUp() {
+      if (!currentDir) return;
+      const parts = currentDir.split("/").filter(Boolean);
+      parts.pop();
+      loadSharedDirectory(parts.join("/"), { addToHistory: true, pushState: true });
+    }
+
+    window.addEventListener("popstate", (e) => {
+      if (shareMeta && shareMeta.is_single_file) return;
+      const params = new URLSearchParams(location.search);
+      const targetDir = (e.state && typeof e.state.dir === "string")
+        ? e.state.dir
+        : (params.get("dir") || "");
+      if (targetDir !== currentDir) {
+        loadSharedDirectory(targetDir, { addToHistory: false, pushState: false });
+      }
+    });
+
     function applyShareMetaUI() {
       if (!shareMeta) return;
       allItems = shareMeta.items || [];
       const displayTitle = shareMeta.root_title || "Nội dung được chia sẻ";
       document.getElementById("studioTitle").textContent = displayTitle;
       document.title = displayTitle;
+
+      const logoBox = document.getElementById("studioLogoBox");
+      const favEl = document.getElementById("shareFavicon");
+      const appleEl = document.getElementById("shareAppleIcon");
+      if (shareMeta.hide_filename) {
+        if (logoBox) logoBox.classList.add("hidden");
+        if (favEl) favEl.href = ANON_BLANK_ICON;
+        if (appleEl) appleEl.href = ANON_BLANK_ICON;
+      } else {
+        if (logoBox) logoBox.classList.remove("hidden");
+        if (favEl) favEl.href = "/icons/eclipse_logo.png";
+        if (appleEl) appleEl.href = "/icons/eclipse_logo.png";
+      }
+
       if (shareMeta.e2ee) document.getElementById("e2eeBadge").classList.remove("hidden");
 
       const zipBtn = document.getElementById("zipDownloadBtn");
@@ -1267,6 +1370,7 @@
         zipBtn.href = `/api/public/s/${SHARE_TOKEN}/zip?dir=${encodeURIComponent(currentDir)}&pin=${encodeURIComponent(SHARE_PIN)}`;
       }
       startExpirationCountdown();
+      updateShareNavButtons();
       renderBreadcrumb();
       renderShareTagFilters();
       renderSharedItems();
@@ -1277,11 +1381,27 @@
       }
     }
 
-    async function loadSharedDirectory(dirPath = "") {
-      currentDir = dirPath;
+    async function loadSharedDirectory(dirPath = "", opts = {}) {
+      const addToHistory = opts.addToHistory !== false;
+      const pushState = opts.pushState !== false;
+      const normNext = String(dirPath || "").replace(/^\/+|\/+$/g, "");
+      if (addToHistory && normNext !== currentDir) {
+        navHistory.push(currentDir);
+        navForwardStack = [];
+      }
+      currentDir = normNext;
       activeTagFilter = null;
+      if (pushState) {
+        try {
+          const url = new URL(location.href);
+          if (currentDir) url.searchParams.set("dir", currentDir);
+          else url.searchParams.delete("dir");
+          history.pushState({ dir: currentDir }, "", url.pathname + url.search + url.hash);
+        } catch (_) {}
+      }
+      updateShareNavButtons();
       try {
-        const q = new URLSearchParams({ dir: dirPath, pin: SHARE_PIN });
+        const q = new URLSearchParams({ dir: currentDir, pin: SHARE_PIN });
         const res = await fetch(`/api/public/s/${SHARE_TOKEN}/list?${q.toString()}`, {
           headers: { "ngrok-skip-browser-warning": "true" }
         });
@@ -1599,8 +1719,7 @@
       return `<div onclick="onSharedItemClick('${escSub}')" ${staggerStyle} class="share-card cv-auto-card group border border-white/[0.06] hover:border-[#d4a359]/40 bg-[#111114] hover:bg-[#151518] rounded-xl p-1 overflow-hidden shadow-md hover:shadow-lg cursor-pointer relative flex flex-col transition-all duration-200">
         <div class="share-thumb-stage h-40 w-full relative overflow-hidden rounded-[6px] bg-[#0d0d10] flex flex-col justify-between p-2">
           ${centerStage}
-          <div class="relative z-10 flex items-center justify-between gap-1 pointer-events-none">
-            <span class="card-fmt text-[10px] font-mono tabular-nums font-semibold px-1.5 py-0.5 rounded bg-[#09090b]/90 text-[#d4a359] border border-white/10 shadow-sm truncate">${escapeHtml(fmtBadge)}</span>
+          <div class="relative z-10 flex items-center justify-end gap-1 pointer-events-none">
             ${topRightMeta}
           </div>
           <div class="exif-hover-reveal relative z-10 flex items-center justify-between gap-1 text-[10px] font-mono tabular-nums pointer-events-none">
@@ -1668,7 +1787,6 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <p class="card-title text-xs sm:text-sm font-semibold truncate text-[#f5ede0] group-hover:text-[#d4a359] transition-colors" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</p>
-              <span class="card-fmt text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-[#09090b]/90 text-[#d4a359] border border-white/10 shrink-0">${escapeHtml(fmtBadge)}</span>
             </div>
             <p class="text-[11px] text-[#9e988f] truncate mt-0.5 font-mono">${escapeHtml(sizeStr)}${metaSub ? ` • ${escapeHtml(metaSub)}` : ""}</p>
             ${tagsHtml ? `<div class="flex flex-wrap gap-1 mt-1">${tagsHtml}</div>` : ""}
@@ -2373,8 +2491,21 @@
           return;
         }
         const lb = document.getElementById("lightbox");
-        if (lb.classList.contains("hidden")) return;
         if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+        if (lb.classList.contains("hidden")) {
+          if (shareMeta && shareMeta.is_single_file) return;
+          if (e.altKey && e.key === "ArrowLeft") {
+            e.preventDefault();
+            shareGoBack();
+          } else if (e.altKey && e.key === "ArrowRight") {
+            e.preventDefault();
+            shareGoForward();
+          } else if ((e.altKey && e.key === "ArrowUp") || e.key === "Backspace") {
+            e.preventDefault();
+            shareGoUp();
+          }
+          return;
+        }
 
         const vid = document.getElementById("activeLbVideo");
         const aud = document.getElementById("activeLbAudio");
@@ -2446,7 +2577,15 @@
       renderBreadcrumb();
     });
     safeCreateIcons();
-    applyShareMetaUI();
+    const _initDir = (new URLSearchParams(location.search)).get("dir") || "";
+    try {
+      history.replaceState({ dir: _initDir }, "", location.href);
+    } catch (_) {}
+    if (_initDir) {
+      loadSharedDirectory(_initDir, { addToHistory: false, pushState: false });
+    } else {
+      applyShareMetaUI();
+    }
   </script>
 </body>
 </html>

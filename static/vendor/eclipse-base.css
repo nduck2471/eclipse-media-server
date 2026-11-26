@@ -183,3 +183,10 @@ html.light-mode ::-webkit-scrollbar-thumb:hover {
   content-visibility: auto;
   contain-intrinsic-size: auto 220px;
 }
+
+/* Ensure custom selects never show duplicate native browser arrows */
+.appearance-none {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}

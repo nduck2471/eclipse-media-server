@@ -12,7 +12,7 @@ use crate::models::{FileItem, TagDto};
 use crate::sandbox::to_rel_path;
 
 pub struct DbPool {
-    db_path: PathBuf,
+    db_path: Mutex<PathBuf>,
     conn: Mutex<Connection>,
 }
 
@@ -22,13 +22,37 @@ impl DbPool {
         let conn = Connection::open(db_path)?;
         configure_connection(&conn, false)?;
         Ok(Self {
-            db_path: db_path.to_path_buf(),
+            db_path: Mutex::new(db_path.to_path_buf()),
             conn: Mutex::new(conn),
         })
     }
 
-    pub fn db_path(&self) -> &Path {
-        &self.db_path
+    pub fn db_path(&self) -> PathBuf {
+        self.db_path
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    /// Switches the active SQLite connection to `new_db_path`, initializing schema if needed.
+    /// Used when changing `ECLIPSE_ROOT` at runtime so tags/files/shares stay isolated per host.
+    pub fn switch_database(&self, new_db_path: &Path) -> Result<(), rusqlite::Error> {
+        init_db(new_db_path)?;
+        let new_conn = Connection::open(new_db_path)?;
+        configure_connection(&new_conn, false)?;
+        {
+            let mut conn_guard = self
+                .conn
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            *conn_guard = new_conn;
+        }
+        let mut path_guard = self
+            .db_path
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        *path_guard = new_db_path.to_path_buf();
+        Ok(())
     }
 
     pub fn with_conn<F, R>(&self, f: F) -> Result<R, rusqlite::Error>
@@ -700,6 +724,32 @@ mod tests {
         assert!(!expired_file.exists());
 
         drop(conn);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_db_pool_switch_database_isolates_tags() {
+        let tmp = std::env::temp_dir().join(format!("eclipse_db_switch_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let db_a = tmp.join("host_a/.eclipse_system/eclipse.db");
+        let db_b = tmp.join("host_b/.eclipse_system/eclipse.db");
+
+        let pool = DbPool::open_and_init(&db_a).unwrap();
+        pool.with_conn(|conn| {
+            conn.execute("INSERT INTO tags (name, color) VALUES ('HostATag', '#1d4ed8')", [])?;
+            Ok(())
+        })
+        .unwrap();
+
+        pool.switch_database(&db_b).unwrap();
+        assert_eq!(pool.db_path(), db_b);
+
+        let count_b: i64 = pool
+            .with_conn(|conn| conn.query_row("SELECT COUNT(*) FROM tags", [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(count_b, 0, "Host A tags must not leak into Host B database");
+
+        drop(pool);
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

@@ -332,6 +332,43 @@ pub async fn fs_list(
     })))
 }
 
+fn deserialize_flexible_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct BoolOrStrVisitor;
+
+    impl<'de> serde::de::Visitor<'de> for BoolOrStrVisitor {
+        type Value = bool;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a boolean or boolean-like string/integer")
+        }
+
+        fn visit_bool<E>(self, v: bool) -> Result<bool, E> {
+            Ok(v)
+        }
+
+        fn visit_i64<E>(self, v: i64) -> Result<bool, E> {
+            Ok(v != 0)
+        }
+
+        fn visit_u64<E>(self, v: u64) -> Result<bool, E> {
+            Ok(v != 0)
+        }
+
+        fn visit_str<E>(self, v: &str) -> Result<bool, E> {
+            match v.trim().to_ascii_lowercase().as_str() {
+                "1" | "true" | "yes" | "on" => Ok(true),
+                "0" | "false" | "no" | "off" | "" => Ok(false),
+                _ => Ok(false),
+            }
+        }
+    }
+
+    deserializer.deserialize_any(BoolOrStrVisitor)
+}
+
 #[derive(Debug, Deserialize)]
 pub struct RecentQuery {
     #[serde(default = "default_recent_limit")]
@@ -340,7 +377,7 @@ pub struct RecentQuery {
     pub media_type: String,
     #[serde(default)]
     pub hours: i64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_flexible_bool")]
     pub refresh: bool,
 }
 

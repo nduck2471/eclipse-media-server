@@ -516,7 +516,7 @@ pub async fn update_system_settings(
         new_root_path = Some(resolved);
     }
 
-    let root_dir_out = {
+    let (root_dir_out, switched_db) = {
         let mut cfg = state.config.write().map_err(|_| {
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -538,6 +538,7 @@ pub async fn update_system_settings(
         if let Some(theme) = new_theme {
             cfg.app_theme = theme;
         }
+        let mut switched = None;
         if let Some(root_p) = new_root_path {
             cfg.update_root(root_p).map_err(|e| {
                 (
@@ -545,9 +546,31 @@ pub async fn update_system_settings(
                     Json(json!({ "detail": format!("Không thể cập nhật thư mục gốc: {e}") })),
                 )
             })?;
+            switched = Some((cfg.db_path.clone(), cfg.root_dir.clone()));
         }
-        cfg.root_dir.to_string_lossy().into_owned()
+        (cfg.root_dir.to_string_lossy().into_owned(), switched)
     };
+
+    if let Some((new_db_path, new_root_dir)) = switched_db {
+        state.db.switch_database(&new_db_path).map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "detail": format!("Không thể chuyển cơ sở dữ liệu Host mới: {e}") })),
+            )
+        })?;
+        if state
+            .sync_running
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            let db = state.db.clone();
+            let flag = state.sync_running.clone();
+            tokio::task::spawn_blocking(move || {
+                let _ = db.with_conn(|conn| run_full_sync(conn, &new_root_dir));
+                flag.store(false, Ordering::SeqCst);
+            });
+        }
+    }
 
     if !updates.is_empty() {
         state.push_log(&format!("⚙️ Cài đặt đồng bộ: {:?}", updates));
