@@ -179,7 +179,9 @@ pub async fn login(
             .into_response();
     }
 
-    if totp_enabled && !totp_secret.is_empty() {
+    let (already_trusted, _) = verify_trusted_device_request(&state, &headers, None, &client_ip);
+
+    if totp_enabled && !totp_secret.is_empty() && (!already_trusted || !req.otp_code.trim().is_empty()) {
         if req.otp_code.trim().is_empty() {
             return (
                 StatusCode::UNAUTHORIZED,
@@ -215,14 +217,46 @@ pub async fn login(
     let token = create_auth_token(&secret_key);
     let is_https = header_is_https(&headers);
 
-    let mut resp = Json(json!({
+    let new_trusted_token = if totp_enabled && !totp_secret.is_empty() && !already_trusted {
+        let ua = headers
+            .get(axum::http::header::USER_AGENT)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        state
+            .db
+            .with_conn(|conn| {
+                let (tok, _) =
+                    create_granular_trusted_device(conn, &secret_key, "", &client_ip, ua, 90)?;
+                Ok(Some(tok))
+            })
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
+
+    let mut body = json!({
         "token": token,
         "root_dir": root_dir_str,
-    }))
-    .into_response();
+    });
+    if let Some(ref td_tok) = new_trusted_token {
+        body["trusted_device_token"] = json!(td_tok);
+    }
+
+    let mut resp = Json(body).into_response();
 
     for name in ["eclipse_token", "lumina_token"] {
         if let Ok(val) = HeaderValue::from_str(&build_auth_cookie(name, token.clone(), 86400 * 30, is_https)) {
+            resp.headers_mut().append(SET_COOKIE, val);
+        }
+    }
+    if let Some(td_tok) = new_trusted_token {
+        if let Ok(val) = HeaderValue::from_str(&build_auth_cookie(
+            TRUSTED_COOKIE_NAME,
+            td_tok,
+            86400 * 90,
+            is_https,
+        )) {
             resp.headers_mut().append(SET_COOKIE, val);
         }
     }

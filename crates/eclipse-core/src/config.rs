@@ -871,7 +871,11 @@ impl AppConfig {
         .unwrap_or_else(|| {
             let mut bytes = [0u8; 24];
             rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut bytes);
-            hex::encode(bytes)
+            let generated = hex::encode(bytes);
+            let mut updates = HashMap::new();
+            updates.insert("ECLIPSE_SECRET".to_string(), generated.clone());
+            let _ = save_env_values(&env_file, &updates);
+            generated
         });
 
         let server_port = port_override.unwrap_or_else(|| {
@@ -1304,6 +1308,32 @@ mod tests {
             "https://live.trycloudflare.com",
         );
         assert!(lan_share.starts_with("http://") && lan_share.ends_with(":8443"));
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_app_config_persists_generated_secret_across_loads() {
+        let base = std::env::temp_dir().join(format!(
+            "eclipse_secret_persist_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let root = base.join("media");
+        let static_dir = base.join("static");
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&static_dir).unwrap();
+        let env_path = base.join(".env");
+        fs::write(&env_path, format!("ECLIPSE_ROOT={}\n", root.display())).unwrap();
+
+        let cfg1 = AppConfig::load(Some(env_path.clone()), None, Some(0), Some(static_dir.clone())).unwrap();
+        assert!(!cfg1.secret_key.is_empty());
+
+        let cfg2 = AppConfig::load(Some(env_path), None, Some(0), Some(static_dir)).unwrap();
+        assert_eq!(cfg1.secret_key, cfg2.secret_key);
 
         let _ = fs::remove_dir_all(&base);
     }
