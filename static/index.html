@@ -1773,7 +1773,6 @@
         <span class="font-bold text-sm text-[#f5ede0] tracking-tight hidden sm:inline">EclipseDrive</span>
       </div>
 
-      <span id="headerProBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/35 flex items-center gap-1 cursor-pointer shrink-0" onclick="openSettingsTabLicense()" title="Phiên bản Eclipse Pro Lifetime"><i data-lucide="crown" class="w-3 h-3 shrink-0"></i> PRO</span>
       <span id="readOnlyHeaderBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#d4a359]/15 text-[#d4a359] border border-[#d4a359]/35 shrink-0 flex items-center gap-1"><i data-lucide="lock" class="w-3 h-3 shrink-0"></i> SAFE</span>
       
       <span class="text-[#9e988f] opacity-40 select-none shrink-0">/</span>
@@ -2720,9 +2719,9 @@
             class="py-1.5 px-2 rounded-lg flex items-center justify-center gap-1 transition text-[#9e988f] hover:text-[#f5ede0]">
             <i data-lucide="smartphone" class="w-3.5 h-3.5 shrink-0"></i> <span data-i18n="tab_devices" class="truncate">Thiết bị</span>
           </button>
-          <button type="button" onclick="switchSettingsTab('license')" id="tabBtn_license"
-            class="py-1.5 px-2 rounded-lg flex items-center justify-center gap-1 transition text-[#d4a359] hover:text-[#f5ede0]">
-            <i data-lucide="crown" class="w-3.5 h-3.5 shrink-0"></i> <span data-i18n="tab_license" class="truncate">Bản quyền</span>
+          <button type="button" onclick="switchSettingsTab('features')" id="tabBtn_features"
+            class="py-1.5 px-2 rounded-lg flex items-center justify-center gap-1 transition text-[#9e988f] hover:text-[#f5ede0]">
+            <i data-lucide="sliders" class="w-3.5 h-3.5 shrink-0"></i> <span class="truncate">Tính năng</span>
           </button>
         </div>
       </div>
@@ -2970,88 +2969,56 @@
           </div>
         </div>
 
-        <!-- TAB 4: BẢN QUYỀN PRO LIFETIME -->
-        <div id="settingsTab_license" class="hidden space-y-2.5 text-xs">
-          <!-- Thẻ trạng thái ĐÃ KÍCH HOẠT PRO -->
-          <div id="licenseActiveCard" class="hidden cc-surface-card bg-[#09090b]/85 border border-[#d4a359]/40 rounded-xl p-3 shadow-lg">
-            <div class="flex items-center justify-between gap-2 mb-2.5">
-              <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-[#c25e1a]/20 text-[#d4a359] flex items-center justify-center shrink-0 border border-[#d4a359]/40">
-                  <i data-lucide="crown" class="w-5 h-5"></i>
-                </div>
-                <div>
-                  <h4 class="font-bold text-xs text-[#f5ede0] flex items-center gap-2">
-                    <span>Eclipse Pro Lifetime</span>
-                    <span class="font-mono text-[11px] bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/40 px-2 py-0.5 rounded-full font-bold" data-i18n="license_lifetime_badge">VĨNH VIỄN</span>
-                  </h4>
-                  <p class="text-xs text-[#9e988f]" data-i18n="license_active_desc">Bản quyền trọn đời đã kích hoạt trên máy chủ này</p>
-                </div>
-              </div>
-            </div>
-            <div class="bg-[#18181c] border border-white/10 rounded-xl p-2.5 space-y-1.5 mb-2.5">
-              <p class="text-xs font-bold text-[#d4a359] flex items-center gap-1.5">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
-                <span data-i18n="license_perks_title">Đặc quyền Pro Lifetime đang hoạt động:</span>
-              </p>
-              <ul class="space-y-1 text-[#f5ede0] text-xs">
-                <li class="flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span data-i18n="license_perk_radar"><b>Radar Soi Khách:</b> Theo dõi IP, vị trí & thiết bị người xem link</span></li>
-                <li class="flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span data-i18n="license_perk_dual"><b>Tách biệt Tên miền Đôi:</b> Đường hầm Cloudflare ẩn danh bảo vệ link Admin</span></li>
-                <li class="flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span data-i18n="license_perk_devices"><b>Ủy quyền Thiết bị Không Giới Hạn:</b> Ghép nối mọi điện thoại/iPad từ xa</span></li>
-              </ul>
-            </div>
-            <div class="flex items-center justify-between text-xs text-[#9e988f] bg-[#18181c] p-2 rounded-xl border border-white/10">
-              <span data-i18n="license_status_lbl">Trạng thái giấy phép:</span>
-              <code id="licenseMaskedKeyDisplay" class="font-mono tabular-nums text-[#d4a359] font-semibold">...</code>
-            </div>
+        <!-- TAB 4: TÍNH NĂNG TÙY BIẾN ECLIPSE (OPEN-SOURCE TOGGLES) -->
+        <div id="settingsTab_features" class="hidden space-y-2.5 text-xs">
+          <div class="cc-surface-card bg-[#09090b]/85 border border-white/10 rounded-xl p-3 space-y-1">
+            <h4 class="font-bold text-xs text-[#f5ede0] flex items-center gap-1.5">
+              <i data-lucide="sliders" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
+              <span>Tính năng Tùy biến Eclipse</span>
+            </h4>
+            <p class="text-xs text-[#9e988f]">Bật hoặc tắt các mô-đun nâng cao theo nhu cầu sử dụng của bạn. Mọi thay đổi được lưu trực tiếp vào máy chủ.</p>
           </div>
 
-          <!-- Thẻ CHƯA KÍCH HOẠT (BẢN FREE) -->
-          <div id="licenseUnactiveCard" class="cc-surface-card bg-[#09090b]/85 border border-white/10 rounded-xl p-3 space-y-2.5">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-[#18181c] text-[#d4a359] flex items-center justify-center shrink-0 border border-white/10">
-                <i data-lucide="zap" class="w-5 h-5"></i>
-              </div>
-              <div>
-                <h4 class="font-bold text-xs text-[#f5ede0]" data-i18n="license_free_title">Bản Miễn Phí (Standard Edition)</h4>
-                <p class="text-xs text-[#9e988f]" data-i18n="license_free_desc">Nâng cấp Pro Lifetime để mở khóa trọn bộ tính năng radar & quản trị</p>
-              </div>
-            </div>
-
-            <!-- BƯỚC 1: MÃ MÁY TÍNH -->
-            <div class="bg-[#18181c] border border-white/10 rounded-xl p-2.5 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <p class="font-bold text-xs text-[#f5ede0] flex items-center gap-1.5">
-                  <i data-lucide="laptop" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
-                  <span data-i18n="license_step1_title">Bước 1: Mã máy tính (Hardware ID)</span>
-                </p>
-                <span class="font-mono text-[11px] text-[#9e988f]" data-i18n="license_hwid_note">Cố định</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <div id="licenseHwidDisplay" class="flex-1 bg-[#09090b] border border-white/10 rounded-lg px-2.5 py-1.5 font-mono tabular-nums font-bold text-[#d4a359] text-xs tracking-wider select-all">
-                  ECL-....-....-....
-                </div>
-                <button type="button" onclick="copyHardwareId()" class="px-3 py-1.5 rounded-lg bg-[#c25e1a] hover:bg-[#d46d27] text-white font-bold text-xs shrink-0 flex items-center gap-1 transition shadow">
-                  <i data-lucide="copy" class="w-3.5 h-3.5 shrink-0"></i> <span data-i18n="license_copy_btn">Sao chép</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- BƯỚC 2: NHẬP LICENSE KEY -->
-            <div class="bg-[#18181c] border border-white/10 rounded-xl p-2.5 space-y-1.5">
+          <div class="cc-surface-card bg-[#09090b]/85 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
               <p class="font-bold text-xs text-[#f5ede0] flex items-center gap-1.5">
-                <i data-lucide="crown" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
-                <span data-i18n="license_step2_title">Bước 2: Kích hoạt License Key trọn đời</span>
+                <i data-lucide="globe" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
+                <span>Radar Soi Khách (Link Chia Sẻ)</span>
               </p>
-              <div class="flex gap-2">
-                <input id="licenseKeyInput" type="text" placeholder="ECLPRO-XXXX-YYYY-ZZZZ-WWWW"
-                  class="flex-1 bg-[#09090b] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono tabular-nums text-[#d4a359] uppercase tracking-wider focus:outline-none focus:border-[#d4a359]" />
-                <button type="button" onclick="submitActivateLicense()"
-                  class="px-3.5 py-1.5 rounded-lg bg-[#c25e1a] hover:bg-[#d46d27] text-white font-bold text-xs shrink-0 shadow transition active:scale-95 inline-flex items-center gap-1">
-                  <i data-lucide="crown" class="w-3.5 h-3.5"></i> <span data-i18n="license_activate_btn">Kích hoạt</span>
-                </button>
-              </div>
-              <p id="licenseActivateMsg" class="hidden text-xs mt-1"></p>
+              <p class="text-xs text-[#9e988f] mt-0.5">Theo dõi IP, vị trí và thiết bị người xem liên kết chia sẻ.</p>
             </div>
+            <label class="studio-switch shrink-0" title="Bật / Tắt Radar Soi Khách">
+              <input id="featRadarToggle" type="checkbox" checked onchange="toggleEclipseFeature('radar_visitor_ip', this.checked)" />
+              <span class="studio-switch-thumb"></span>
+            </label>
+          </div>
+
+          <div class="cc-surface-card bg-[#09090b]/85 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-bold text-xs text-[#f5ede0] flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
+                <span>Tách biệt Tên miền Đôi</span>
+              </p>
+              <p class="text-xs text-[#9e988f] mt-0.5">Tách riêng đường hầm Cloudflare ẩn danh cho link Share để bảo vệ tên miền Admin.</p>
+            </div>
+            <label class="studio-switch shrink-0" title="Bật / Tắt Tách biệt Tên miền Đôi">
+              <input id="featDualDomainToggle" type="checkbox" checked onchange="toggleEclipseFeature('dual_domain_isolation', this.checked)" />
+              <span class="studio-switch-thumb"></span>
+            </label>
+          </div>
+
+          <div class="cc-surface-card bg-[#09090b]/85 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-bold text-xs text-[#f5ede0] flex items-center gap-1.5">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
+                <span>Ủy quyền Thiết bị Không Giới Hạn</span>
+              </p>
+              <p class="text-xs text-[#9e988f] mt-0.5">Cho phép ghép nối không giới hạn điện thoại/iPad từ xa (tắt để giới hạn tối đa 2 thiết bị).</p>
+            </div>
+            <label class="studio-switch shrink-0" title="Bật / Tắt Giới hạn Thiết bị Từ xa">
+              <input id="featUnlimitedDevicesToggle" type="checkbox" checked onchange="toggleEclipseFeature('unlimited_remote_devices', this.checked)" />
+              <span class="studio-switch-thumb"></span>
+            </label>
           </div>
         </div>
       </div>
@@ -3867,8 +3834,8 @@
         renderBannedIpList();
       } else if (tabName === "devices") {
         loadConnectedDevices();
-      } else if (tabName === "license") {
-        loadLicenseTab();
+      } else if (tabName === "features") {
+        loadFeaturesTab();
       }
       safeCreateIcons(document.getElementById("firewallModal"));
     }
@@ -3889,89 +3856,51 @@
     }
 
     // =====================================================================
-    // QUẢN LÝ BẢN QUYỀN PRO LIFETIME (LICENSE MANAGER)
+    // QUẢN LÝ TÍNH NĂNG TÙY BIẾN ECLIPSE (OPEN-SOURCE FEATURE TOGGLES)
     // =====================================================================
-    let currentLicenseData = null;
+    let currentFeatureFlags = {
+      radar_visitor_ip: true,
+      dual_domain_isolation: true,
+      unlimited_remote_devices: true
+    };
 
-    async function loadLicenseTab() {
+    async function loadFeaturesTab() {
       try {
-        const lic = await api("/api/system/license");
-        updateLicenseUI(lic);
+        const flags = await api("/api/system/features");
+        updateFeaturesUI(flags);
       } catch (err) {}
     }
 
-    function updateLicenseUI(lic) {
-      if (!lic) return;
-      currentLicenseData = lic;
-
-      const badge = document.getElementById("headerProBadge");
-      if (badge) badge.classList.toggle("hidden", !lic.is_pro);
-
-      const hwidDisplay = document.getElementById("licenseHwidDisplay");
-      if (hwidDisplay && lic.hwid) hwidDisplay.textContent = lic.hwid;
-
-      const activeCard = document.getElementById("licenseActiveCard");
-      const unactiveCard = document.getElementById("licenseUnactiveCard");
-      const maskEl = document.getElementById("licenseMaskedKeyDisplay");
-
-      if (lic.is_pro) {
-        if (activeCard) activeCard.classList.remove("hidden");
-        if (unactiveCard) unactiveCard.classList.add("hidden");
-        if (maskEl) {
-          maskEl.textContent = lic.masked_key || (lic.is_source_dev ? "Bản quyền Tác giả (Source Development Mode)" : "Khóa vĩnh viễn");
-        }
-      } else {
-        if (activeCard) activeCard.classList.add("hidden");
-        if (unactiveCard) unactiveCard.classList.remove("hidden");
-      }
+    function updateFeaturesUI(flags) {
+      if (!flags) return;
+      currentFeatureFlags = Object.assign({}, currentFeatureFlags, flags);
+      const rEl = document.getElementById("featRadarToggle");
+      const dEl = document.getElementById("featDualDomainToggle");
+      const uEl = document.getElementById("featUnlimitedDevicesToggle");
+      if (rEl) rEl.checked = currentFeatureFlags.radar_visitor_ip !== false;
+      if (dEl) dEl.checked = currentFeatureFlags.dual_domain_isolation !== false;
+      if (uEl) uEl.checked = currentFeatureFlags.unlimited_remote_devices !== false;
     }
 
-    function copyHardwareId() {
-      const hwid = document.getElementById("licenseHwidDisplay")?.textContent?.trim() || "";
-      if (hwid) {
-        universalCopyText(hwid, "Đã sao chép Mã máy tính!");
-        alert("Đã sao chép Mã máy tính: " + hwid + "\nHãy gửi mã này cho Tác giả/Admin để nhận mã kích hoạt Pro Lifetime!");
-      }
-    }
-
-    async function submitActivateLicense() {
-      const inp = document.getElementById("licenseKeyInput");
-      const msgEl = document.getElementById("licenseActivateMsg");
-      const key = inp ? inp.value.trim() : "";
-      if (!key) {
-        alert("Vui lòng nhập Mã Bản Quyền (License Key)!");
-        return;
-      }
-      if (msgEl) {
-        msgEl.textContent = "⏳ Đang xác thực chữ ký bản quyền...";
-        msgEl.className = "text-xs text-amber-300 mt-1.5 block";
-      }
+    async function toggleEclipseFeature(featureKey, enabled) {
       try {
-        const res = await api("/api/system/license/activate", {
+        const res = await api("/api/system/features", {
           method: "POST",
-          body: JSON.stringify({ license_key: key })
+          body: JSON.stringify({ feature: featureKey, enabled: Boolean(enabled) })
         });
-        if (msgEl) {
-          msgEl.textContent = res.message || "Kích hoạt Pro Lifetime thành công!";
-          msgEl.className = "text-xs text-emerald-400 font-bold mt-1.5 block";
+        if (res && res.features) {
+          updateFeaturesUI(res.features);
         }
-        if (res.license) {
-          updateLicenseUI(res.license);
-        }
-        if (inp) inp.value = "";
-        alert("Chúc mừng! Bạn đã kích hoạt thành công phiên bản Eclipse Pro Lifetime trọn đời!");
-        await loadSystemInfo();
-        safeCreateIcons(document.getElementById("settingsTab_license"));
+        showToast(enabled ? "Đã bật tính năng tùy biến" : "Đã tắt tính năng tùy biến", "success");
+        await loadSystemInfo().catch(() => {});
       } catch (err) {
-        if (msgEl) {
-          msgEl.textContent = err.message || "Mã bản quyền không hợp lệ.";
-          msgEl.className = "text-xs text-rose-400 font-bold mt-1.5 block";
-        }
+        showToast(err.detail || err.message || "Không thể cập nhật cấu hình tính năng", "error");
+        await loadFeaturesTab();
       }
     }
 
-    function openSettingsTabLicense() {
-      openSettingsModal("license");
+    function openSettingsTabFeatures() {
+      openSettingsModal("features");
     }
 
     function openThemeModal() {
@@ -4701,8 +4630,8 @@
         }
       }
 
-      if (info.license) {
-        updateLicenseUI(info.license);
+      if (info.features) {
+        updateFeaturesUI(info.features);
       }
 
       // Cập nhật trạng thái Chế độ An toàn Chỉ Đọc (Read-Only Mode)
@@ -4767,11 +4696,11 @@
       try {
         const data = await api("/api/system/devices");
         const list = data.devices || [];
-        const isPro = data.is_pro === true;
+        const isUnlimited = data.unlimited_remote_devices !== false;
         if (countEl) {
-          countEl.innerHTML = isPro
+          countEl.innerHTML = isUnlimited
             ? `${list.length} <span class="text-[#d4a359] font-semibold text-[11px]">(Không giới hạn)</span>`
-            : `${list.length}/2 <span class="text-[#9e988f] text-[11px]">(Bản Free)</span>`;
+            : `${list.length}/2 <span class="text-[#9e988f] text-[11px]">(Giới hạn 2)</span>`;
         }
         if (!list.length) {
           container.innerHTML = `<p class="text-xs text-[#9e988f] py-2">Chưa có thiết bị từ xa nào được kết nối.</p>`;
@@ -7621,11 +7550,11 @@
               </div>
             </div>` : `
             <div class="mt-0.5 pt-2 border-t border-slate-700/60 flex items-center justify-between text-[11px] text-slate-400">
-              <span class="flex items-center gap-1.5 text-amber-300/90 font-medium">
-                <span class="inline-flex items-center gap-1.5">${iconSvg("lock", "w-3.5 h-3.5 text-[#d4a359]")} Radar Soi Khách (IP & Thiết bị) là tính năng của Eclipse Pro</span>
+              <span class="flex items-center gap-1.5 text-slate-300 font-medium">
+                <span class="inline-flex items-center gap-1.5">${iconSvg("eye-off", "w-3.5 h-3.5 text-[#9e988f]")} Radar Soi Khách đang tắt trong Cài đặt Tùy biến</span>
               </span>
-              <button onclick="openSettingsTabLicense()" class="text-amber-400 hover:text-amber-300 font-bold underline cursor-pointer">
-                Kích hoạt Pro ${iconSvg("crown", "w-3.5 h-3.5 ml-1 text-[#d4a359]")}
+              <button onclick="openSettingsTabFeatures()" class="text-[#d4a359] hover:underline font-bold cursor-pointer">
+                Bật trong Tùy biến
               </button>
             </div>`;
 

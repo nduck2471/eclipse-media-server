@@ -51,11 +51,7 @@ pub fn build_router(state: AppState) -> Router {
             "/api/system/rotate-share-domain",
             post(auth::rotate_anonymous_share_domain),
         )
-        .route("/api/system/license", get(auth::system_license))
-        .route(
-            "/api/system/license/activate",
-            post(auth::activate_system_license),
-        )
+        .route("/api/system/features", get(auth::get_system_features).post(auth::update_system_features))
         .route("/api/system/firewall", post(auth::update_firewall_mode))
         .route("/api/system/bans/:ip_str", delete(auth::unban_ip))
         .route("/api/system/scan", post(auth::full_index_scan))

@@ -21,10 +21,10 @@ use serde_json::{json, Value};
 use tokio_util::io::ReaderStream;
 
 use eclipse_core::config::{
-    get_active_share_domain, get_media_type_by_name, is_owner_edition, AppConfig,
+    get_active_share_domain, get_media_type_by_name, AppConfig,
     PIN_RATE_LIMIT_LOCK_SECONDS, PIN_RATE_LIMIT_MAX_ATTEMPTS,
 };
-use eclipse_core::db::{fetch_tags_map, get_setting};
+use eclipse_core::db::{fetch_tags_map, get_feature_flags, get_setting};
 use eclipse_core::models::{ShareAccessLogDto, ShareCreateReq, ShareDto};
 use eclipse_core::sandbox::{resolve_within_shared_base, safe_resolve, to_rel_path};
 use eclipse_core::security::{
@@ -237,7 +237,10 @@ pub async fn list_active_shares(
     headers: HeaderMap,
 ) -> Result<Json<Vec<ShareDto>>, ApiErr> {
     let cfg = read_cfg(&state)?;
-    let owner_ed = is_owner_edition(&cfg);
+    let radar_enabled = state
+        .db
+        .with_conn(|c| Ok(get_feature_flags(c).radar_visitor_ip))
+        .unwrap_or(true);
     let now = now_secs();
 
     let (rows, runtime_share, runtime_public, mut logs_by_token) = state
@@ -280,7 +283,7 @@ pub async fn list_active_shares(
             let r_pub = get_setting(conn, "runtime_public_domain", "");
 
             let mut logs_map: HashMap<String, Vec<ShareAccessLogDto>> = HashMap::new();
-            if owner_ed && !rows.is_empty() {
+            if radar_enabled && !rows.is_empty() {
                 let tokens: Vec<String> = rows.iter().map(|r| r.token.clone()).collect();
                 for chunk in tokens.chunks(500) {
                     let ph = std::iter::repeat("?")
@@ -342,7 +345,7 @@ pub async fn list_active_shares(
             let share_path = format!("/s/{}{hash_suffix}", r.token);
             let share_url = format!("{clean_domain}{share_path}");
             let is_dir = cfg.root_dir.join(&r.rel_path).is_dir();
-            let recent_ips = if owner_ed {
+            let recent_ips = if radar_enabled {
                 logs_by_token.remove(&r.token).unwrap_or_default()
             } else {
                 Vec::new()
@@ -368,7 +371,7 @@ pub async fn list_active_shares(
                 share_path,
                 share_url,
                 is_dir,
-                is_owner_edition: owner_ed,
+                is_owner_edition: radar_enabled,
                 recent_ips,
                 unique_ip_count,
             }
@@ -383,13 +386,15 @@ pub async fn get_share_access_logs(
     State(state): State<AppState>,
     AxumPath(share_token): AxumPath<String>,
 ) -> Result<Json<Value>, ApiErr> {
-    let cfg = read_cfg(&state)?;
-    if !is_owner_edition(&cfg) {
+    let radar_enabled = state
+        .db
+        .with_conn(|c| Ok(get_feature_flags(c).radar_visitor_ip))
+        .unwrap_or(true);
+    if !radar_enabled {
         return Ok(Json(json!({
             "token": share_token,
-            "is_pro": false,
-            "error": "pro_required",
-            "message": "Tính năng Radar Soi Khách (IP & Thiết bị) là đặc quyền của phiên bản Eclipse Pro Lifetime.",
+            "radar_enabled": false,
+            "message": "Tính năng Radar Soi Khách đang tắt trong Cài đặt Tùy biến.",
             "total_access": 0,
             "unique_ip_count": 0,
             "unique_ips": [],
@@ -557,13 +562,17 @@ fn normalize_isp_name(raw_isp: &str) -> String {
 
 fn log_share_visit(
     state: &AppState,
-    cfg: &AppConfig,
+    _cfg: &AppConfig,
     token: &str,
     headers: &HeaderMap,
     client_ip: &str,
     action: &str,
 ) {
-    if !is_owner_edition(cfg) {
+    let radar_enabled = state
+        .db
+        .with_conn(|c| Ok(get_feature_flags(c).radar_visitor_ip))
+        .unwrap_or(true);
+    if !radar_enabled {
         return;
     }
     let raw_ua = headers

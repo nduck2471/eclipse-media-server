@@ -10,7 +10,6 @@ use tower::ServiceExt;
 use zip::ZipArchive;
 
 use eclipse_core::config::AppConfig;
-use eclipse_core::license::compute_license_key;
 use eclipse_core::security::{aes_gcm_decrypt_bytes, compute_totp_at, now_unix};
 use eclipse_server::middleware::is_local_or_tailscale_ip;
 use eclipse_server::{build_router, AppState};
@@ -535,32 +534,49 @@ async fn test_waf_dual_domain_geo_ban_and_headers() {
 }
 
 #[tokio::test]
-async fn test_auth_2fa_devices_license_settings_and_logos() {
+async fn test_auth_2fa_devices_features_settings_and_logos() {
     let fx = TempFixture::new("auth_sys");
-    let (_state, app) = setup_app(&fx, "ECLIPSE_RELEASE_RESTRICTED=1\n");
+    let (_state, app) = setup_app(&fx, "");
     let token = login_token(&app).await;
 
-    // 1. Standard license initially restricted
-    let lic_resp = app
+    // 1. Open-source features default to enabled (unlimited devices, radar, dual domain)
+    let feat_resp = app
         .clone()
         .oneshot(
             Request::builder()
-                .uri("/api/system/license")
+                .uri("/api/system/features")
                 .header(header::AUTHORIZATION, format!("Bearer {token}"))
                 .body(Body::empty())
                 .unwrap(),
         )
         .await
         .unwrap();
-    assert_eq!(lic_resp.status(), StatusCode::OK);
-    let lic_json: Value = serde_json::from_slice(
-        &axum::body::to_bytes(lic_resp.into_body(), 1024 * 16).await.unwrap(),
+    assert_eq!(feat_resp.status(), StatusCode::OK);
+    let feat_json: Value = serde_json::from_slice(
+        &axum::body::to_bytes(feat_resp.into_body(), 1024 * 16).await.unwrap(),
     )
     .unwrap();
-    assert_eq!(lic_json["is_pro"], false);
-    let hwid = lic_json["hwid"].as_str().unwrap().to_string();
+    assert_eq!(feat_json["radar_visitor_ip"], true);
+    assert_eq!(feat_json["dual_domain_isolation"], true);
+    assert_eq!(feat_json["unlimited_remote_devices"], true);
 
-    // 2. Pair 2 devices -> 3rd blocked by standard 2-device limit
+    // Toggle unlimited_remote_devices OFF -> enforces 2-device limit
+    let disable_unlim = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/features")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({ "feature": "unlimited_remote_devices", "enabled": false }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(disable_unlim.status(), StatusCode::OK);
+
+    // 2. Pair 2 devices -> 3rd blocked while unlimited_remote_devices=false
     for idx in 0..2 {
         let tl = app
             .clone()
@@ -608,27 +624,26 @@ async fn test_auth_2fa_devices_license_settings_and_logos() {
         .unwrap();
     assert_eq!(tl_3.status(), StatusCode::FORBIDDEN);
 
-    // 3. Activate Pro license -> unlimited devices unlocked
-    let valid_key = compute_license_key(&hwid);
-    let act_lic = app
+    // 3. Re-enable unlimited_remote_devices -> unlimited devices unlocked
+    let enable_unlim = app
         .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/system/license/activate")
+                .uri("/api/system/features")
                 .header(header::AUTHORIZATION, format!("Bearer {token}"))
                 .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(json!({ "license_key": valid_key }).to_string()))
+                .body(Body::from(json!({ "feature": "unlimited_remote_devices", "enabled": true }).to_string()))
                 .unwrap(),
         )
         .await
         .unwrap();
-    assert_eq!(act_lic.status(), StatusCode::OK);
+    assert_eq!(enable_unlim.status(), StatusCode::OK);
     let act_j: Value = serde_json::from_slice(
-        &axum::body::to_bytes(act_lic.into_body(), 1024 * 16).await.unwrap(),
+        &axum::body::to_bytes(enable_unlim.into_body(), 1024 * 16).await.unwrap(),
     )
     .unwrap();
-    assert_eq!(act_j["license"]["is_pro"], true);
+    assert_eq!(act_j["features"]["unlimited_remote_devices"], true);
 
     let devs_resp = app
         .clone()

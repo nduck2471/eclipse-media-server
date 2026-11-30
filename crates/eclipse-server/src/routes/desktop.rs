@@ -11,7 +11,7 @@ use eclipse_core::db::get_setting;
 use eclipse_core::updater::check_for_updates;
 
 use crate::middleware::direct_ip_from_headers_or_ext;
-use crate::routes::auth::{is_local_direct_request, resolve_license_info};
+use crate::routes::auth::{is_local_direct_request, resolve_feature_flags};
 use crate::state::AppState;
 
 fn ensure_loopback_only(
@@ -107,7 +107,7 @@ pub async fn desktop_state(
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| cfg.app_theme.clone());
 
-    let license = resolve_license_info(&state, &cfg);
+    let features = resolve_feature_flags(&state);
     let logs: Vec<String> = state
         .logs
         .lock()
@@ -123,7 +123,7 @@ pub async fn desktop_state(
         "app_theme": app_theme,
         "public_share_domain": share_dom,
         "admin_private_domain": admin_dom,
-        "license": license,
+        "features": features,
         "logs": logs,
     })))
 }

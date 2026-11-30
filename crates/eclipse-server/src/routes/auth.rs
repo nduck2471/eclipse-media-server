@@ -21,12 +21,11 @@ use tokio::process::Command;
 
 use eclipse_core::config::{
     clean_windows_path, get_active_admin_domain, get_active_share_domain, get_lan_ip_address,
-    read_env_file, save_env_values, AppConfig, APP_VERSION,
+    read_env_file, save_env_values, APP_VERSION,
 };
-use eclipse_core::db::{get_setting, run_full_sync, set_setting};
-use eclipse_core::license::{activate_license_key, get_license_info};
+use eclipse_core::db::{get_feature_flags, get_setting, run_full_sync, set_feature_flag, set_setting};
 use eclipse_core::models::{
-    BannedIpDto, FirewallToggleReq, LicenseActivateReq, LicenseInfoDto, LoginReq,
+    BannedIpDto, FeatureFlagsDto, FeatureToggleReq, FirewallToggleReq, LoginReq,
     PasswordChangeReq, ReadOnlyToggleReq, SystemInfoResp, SystemSettingsReq, TotpVerifyReq,
 };
 use eclipse_core::security::{
@@ -42,44 +41,11 @@ use crate::middleware::{
 };
 use crate::state::AppState;
 
-fn is_truthy(val: &str) -> bool {
-    matches!(
-        val.trim().to_ascii_lowercase().as_str(),
-        "1" | "true" | "yes" | "on"
-    )
-}
-
-pub fn is_dev_unrestricted(cfg: &AppConfig) -> bool {
-    let env_map = read_env_file(&cfg.env_file);
-    let lookup = |key: &str| -> Option<String> {
-        std::env::var(key)
-            .ok()
-            .or_else(|| env_map.get(key).cloned())
-    };
-    if let Some(val) = lookup("ECLIPSE_OWNER_EDITION") {
-        if is_truthy(&val) {
-            return true;
-        }
-        if matches!(
-            val.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "no" | "off"
-        ) {
-            return false;
-        }
-    }
-    let restricted = lookup("ECLIPSE_RELEASE_RESTRICTED")
-        .or_else(|| lookup("IS_RELEASE_RESTRICTED"))
-        .map(|v| is_truthy(&v))
-        .unwrap_or(false);
-    !restricted
-}
-
-pub fn resolve_license_info(state: &AppState, cfg: &AppConfig) -> LicenseInfoDto {
-    let is_dev = is_dev_unrestricted(cfg);
+pub fn resolve_feature_flags(state: &AppState) -> FeatureFlagsDto {
     state
         .db
-        .with_conn(|conn| Ok(get_license_info(&cfg.env_file, Some(conn), is_dev)))
-        .unwrap_or_else(|_| get_license_info(&cfg.env_file, None, is_dev))
+        .with_conn(|conn| Ok(get_feature_flags(conn)))
+        .unwrap_or_default()
 }
 
 pub fn is_local_direct_request(headers: &HeaderMap, direct_ip: &str) -> bool {
@@ -369,7 +335,6 @@ pub async fn system_info(
 
     let (disk_total_gb, disk_free_gb) = disk_usage_gb(&cfg.root_dir);
     let now = now_secs();
-    let is_dev = is_dev_unrestricted(&cfg);
 
     let db_data = state
         .db
@@ -425,7 +390,7 @@ pub async fn system_info(
             let share_dom = get_setting(conn, "runtime_share_domain", "");
             let admin_dom = get_setting(conn, "runtime_admin_domain", "");
             let public_dom = get_setting(conn, "runtime_public_domain", "");
-            let license = get_license_info(&cfg.env_file, Some(conn), is_dev);
+            let features = get_feature_flags(conn);
 
             Ok((
                 months,
@@ -438,7 +403,7 @@ pub async fn system_info(
                 share_dom,
                 admin_dom,
                 public_dom,
-                license,
+                features,
             ))
         })
         .map_err(|e| {
@@ -487,7 +452,7 @@ pub async fn system_info(
         cameras: db_data.1,
         geo_block_foreign: db_data.4,
         banned_ips: db_data.2,
-        is_dual_domain_isolated: admin_dom != share_dom && share_dom.contains("trycloudflare.com"),
+        is_dual_domain_isolated: db_data.10.dual_domain_isolation && admin_dom != share_dom && share_dom.contains("trycloudflare.com"),
         public_share_domain: share_dom,
         admin_private_domain: admin_dom,
         active_shares_count: db_data.3,
@@ -495,7 +460,7 @@ pub async fn system_info(
         trusted_device_epoch: db_data.6,
         is_remote_trusted,
         read_only_mode: cfg.read_only_mode,
-        license: db_data.10,
+        features: db_data.10,
     }))
 }
 
@@ -672,17 +637,6 @@ pub async fn get_connected_devices(
     _auth: RequireAuth,
     State(state): State<AppState>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let cfg = state
-        .config
-        .read()
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "detail": "Config lock poisoned" })),
-            )
-        })?
-        .clone();
-
     let devs = state
         .db
         .with_conn(|conn| list_trusted_devices(conn))
@@ -693,13 +647,13 @@ pub async fn get_connected_devices(
             )
         })?;
 
-    let license = resolve_license_info(&state, &cfg);
-    let max_devices = if license.is_pro { 9999 } else { 2 };
+    let features = resolve_feature_flags(&state);
+    let max_devices = if features.unlimited_remote_devices { 9999 } else { 2 };
     let device_count = devs.len();
 
     Ok(Json(json!({
         "devices": devs,
-        "is_pro": license.is_pro,
+        "unlimited_remote_devices": features.unlimited_remote_devices,
         "max_devices": max_devices,
         "device_count": device_count,
     })))
@@ -751,12 +705,12 @@ pub async fn generate_trust_device_link(
         })?
         .clone();
 
-    let license = resolve_license_info(&state, &cfg);
+    let features = resolve_feature_flags(&state);
     let (devs_count, magic_key, pair_code, expires_at, runtime_admin) = state
         .db
         .with_conn(|conn| {
             let devs = list_trusted_devices(conn)?;
-            if !license.is_pro && devs.len() >= 2 {
+            if !features.unlimited_remote_devices && devs.len() >= 2 {
                 return Ok((devs.len(), String::new(), String::new(), 0, String::new()));
             }
             let (mk, code, exp) = create_pairing_session(conn, &cfg.secret_key, 900)?;
@@ -770,11 +724,11 @@ pub async fn generate_trust_device_link(
             )
         })?;
 
-    if !license.is_pro && devs_count >= 2 {
+    if !features.unlimited_remote_devices && devs_count >= 2 {
         return Err((
             StatusCode::FORBIDDEN,
             Json(json!({
-                "detail": "Bản Miễn Phí giới hạn tối đa 2 thiết bị từ xa. Vui lòng nâng cấp Eclipse Pro Lifetime để kết nối không giới hạn thiết bị, hoặc thu hồi bớt thiết bị cũ."
+                "detail": "Chế độ giới hạn tối đa 2 thiết bị từ xa đang bật. Hãy bật 'Ủy quyền Thiết bị Không Giới Hạn' trong Cài đặt Tùy biến hoặc thu hồi bớt thiết bị cũ."
             })),
         ));
     }
@@ -879,19 +833,19 @@ pub async fn activate_trusted_device(
             .into_response();
     }
 
-    let license = resolve_license_info(&state, &cfg);
+    let features = resolve_feature_flags(&state);
     let dev_count = state
         .db
         .with_conn(|conn| Ok(list_trusted_devices(conn)?.len()))
         .unwrap_or(0);
 
-    if !license.is_pro && dev_count >= 2 {
+    if !features.unlimited_remote_devices && dev_count >= 2 {
         let html = r#"<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Giới hạn thiết bị</title></head>
         <body style="background:#020617;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:20px;margin:0;">
           <div style="background:#0f172a;border:1px solid #1e293b;border-radius:20px;padding:32px;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
             <div style="font-size:3rem;margin-bottom:12px;">🔒</div>
             <h2 style="color:#f87171;margin:0 0 10px;">Đã đạt giới hạn 2 thiết bị từ xa</h2>
-            <p style="color:#94a3b8;font-size:0.9rem;line-height:1.5;margin-bottom:20px;">Bản Miễn Phí (Standard) hỗ trợ tối đa 2 thiết bị tin cậy. Vui lòng thu hồi thiết bị cũ trên máy chủ hoặc nâng cấp lên phiên bản <b>👑 Eclipse Pro Lifetime</b> để kết nối không giới hạn.</p>
+            <p style="color:#94a3b8;font-size:0.9rem;line-height:1.5;margin-bottom:20px;">Chế độ giới hạn thiết bị đang bật trong Cài đặt Tùy biến. Hãy thu hồi bớt thiết bị cũ trên máy chủ hoặc bật <b>Ủy quyền Thiết bị Không Giới Hạn</b> để kết nối thêm.</p>
           </div>
         </body></html>"#;
         return (StatusCode::FORBIDDEN, Html(html)).into_response();
@@ -1180,12 +1134,12 @@ pub async fn rotate_anonymous_share_domain(
         })?
         .clone();
 
-    let license = resolve_license_info(&state, &cfg);
-    if !license.is_pro {
+    let features = resolve_feature_flags(&state);
+    if !features.dual_domain_isolation {
         return Err((
             StatusCode::FORBIDDEN,
             Json(json!({
-                "detail": "Tính năng Tách biệt Tên miền Đôi (Dual Domain Isolation) chỉ có trên phiên bản Eclipse Pro Lifetime."
+                "detail": "Tính năng Tách biệt Tên miền Đôi (Dual Domain Isolation) đang tắt trong Cài đặt Tùy biến."
             })),
         ));
     }
@@ -1283,64 +1237,67 @@ pub async fn rotate_anonymous_share_domain(
     })))
 }
 
-pub async fn system_license(
+pub async fn get_system_features(
     _auth: RequireAuth,
     State(state): State<AppState>,
-) -> Result<Json<LicenseInfoDto>, (StatusCode, Json<Value>)> {
-    let cfg = state
-        .config
-        .read()
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "detail": "Config lock poisoned" })),
-            )
-        })?
-        .clone();
-    Ok(Json(resolve_license_info(&state, &cfg)))
+) -> Result<Json<FeatureFlagsDto>, (StatusCode, Json<Value>)> {
+    Ok(Json(resolve_feature_flags(&state)))
 }
 
-pub async fn activate_system_license(
+pub async fn update_system_features(
     _auth: RequireAuth,
     State(state): State<AppState>,
-    Json(req): Json<LicenseActivateReq>,
+    Json(req): Json<FeatureToggleReq>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let cfg = state
-        .config
-        .read()
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "detail": "Config lock poisoned" })),
-            )
-        })?
-        .clone();
-
-    let is_dev = is_dev_unrestricted(&cfg);
-    let res = state
+    let features = state
         .db
-        .with_conn(|conn| match activate_license_key(&cfg.env_file, conn, &req.license_key) {
-            Ok(msg) => Ok(Ok((msg, get_license_info(&cfg.env_file, Some(conn), is_dev)))),
-            Err(err_msg) => Ok(Err(err_msg)),
+        .with_conn(|conn| {
+            let mut flags = get_feature_flags(conn);
+            if let (Some(key), Some(val)) = (req.feature.as_deref(), req.enabled) {
+                flags = set_feature_flag(conn, key, val).map_err(|msg| {
+                    rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        msg,
+                    )))
+                })?;
+            }
+            if let Some(v) = req.radar_visitor_ip {
+                flags = set_feature_flag(conn, "radar_visitor_ip", v).map_err(|msg| {
+                    rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        msg,
+                    )))
+                })?;
+            }
+            if let Some(v) = req.dual_domain_isolation {
+                flags = set_feature_flag(conn, "dual_domain_isolation", v).map_err(|msg| {
+                    rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        msg,
+                    )))
+                })?;
+            }
+            if let Some(v) = req.unlimited_remote_devices {
+                flags = set_feature_flag(conn, "unlimited_remote_devices", v).map_err(|msg| {
+                    rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        msg,
+                    )))
+                })?;
+            }
+            Ok(flags)
         })
         .map_err(|e| {
             (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "detail": format!("DB error: {e}") })),
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "detail": format!("{e}") })),
             )
         })?;
 
-    match res {
-        Ok((msg, license)) => {
-            state.push_log("👑 Kích hoạt thành công bản quyền Eclipse Pro Lifetime!");
-            Ok(Json(json!({
-                "status": "ok",
-                "message": msg,
-                "license": license,
-            })))
-        }
-        Err(msg) => Err((StatusCode::BAD_REQUEST, Json(json!({ "detail": msg })))),
-    }
+    Ok(Json(json!({
+        "status": "ok",
+        "features": features,
+    })))
 }
 
 pub async fn update_firewall_mode(

@@ -593,44 +593,9 @@ pub fn get_active_share_domain(
     )
 }
 
-fn is_truthy(val: &str) -> bool {
-    matches!(
-        val.trim().to_ascii_lowercase().as_str(),
-        "1" | "true" | "yes" | "on"
-    )
-}
-
-/// Checks if the running instance has Owner/Pro privileges (either unrestricted dev/owner edition or valid Pro key).
-pub fn is_owner_edition(cfg: &AppConfig) -> bool {
-    let env_map = read_env_file(&cfg.env_file);
-    let lookup = |key: &str| -> Option<String> {
-        std::env::var(key)
-            .ok()
-            .or_else(|| env_map.get(key).cloned())
-    };
-
-    if let Some(val) = lookup("ECLIPSE_OWNER_EDITION") {
-        if is_truthy(&val) {
-            return true;
-        }
-        if matches!(
-            val.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "no" | "off"
-        ) {
-            return crate::license::is_pro_active(&cfg.env_file, None);
-        }
-    }
-
-    let restricted = lookup("ECLIPSE_RELEASE_RESTRICTED")
-        .or_else(|| lookup("IS_RELEASE_RESTRICTED"))
-        .map(|v| is_truthy(&v))
-        .unwrap_or(false);
-
-    if restricted {
-        crate::license::is_pro_active(&cfg.env_file, None)
-    } else {
-        true
-    }
+/// Open-source edition always enables core capabilities (customizable per feature in SQLite settings).
+pub fn is_owner_edition(_cfg: &AppConfig) -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

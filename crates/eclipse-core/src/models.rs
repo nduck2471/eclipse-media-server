@@ -73,8 +73,12 @@ pub struct ReadOnlyToggleReq {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct LicenseActivateReq {
-    pub license_key: String,
+pub struct FeatureToggleReq {
+    pub feature: Option<String>,
+    pub enabled: Option<bool>,
+    pub radar_visitor_ip: Option<bool>,
+    pub dual_domain_isolation: Option<bool>,
+    pub unlimited_remote_devices: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -219,23 +223,21 @@ pub struct BannedIpDto {
     pub reason: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct LicenseFeaturesDto {
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FeatureFlagsDto {
     pub radar_visitor_ip: bool,
     pub dual_domain_isolation: bool,
     pub unlimited_remote_devices: bool,
-    pub pro_badge: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct LicenseInfoDto {
-    pub is_pro: bool,
-    pub is_source_dev: bool,
-    pub hwid: String,
-    pub tier: String,
-    pub tier_name: String,
-    pub masked_key: String,
-    pub features: LicenseFeaturesDto,
+impl Default for FeatureFlagsDto {
+    fn default() -> Self {
+        Self {
+            radar_visitor_ip: true,
+            dual_domain_isolation: true,
+            unlimited_remote_devices: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -258,5 +260,5 @@ pub struct SystemInfoResp {
     pub trusted_device_epoch: String,
     pub is_remote_trusted: bool,
     pub read_only_mode: bool,
-    pub license: LicenseInfoDto,
+    pub features: FeatureFlagsDto,
 }

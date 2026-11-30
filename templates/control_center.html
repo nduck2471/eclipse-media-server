@@ -1264,7 +1264,7 @@
         </div>
 
         <span class="brand-name">Eclipse Media Server</span>
-        <span id="badgePro" class="badge-studio" title="Bản quyền Eclipse">STUDIO</span>
+        <span id="badgePro" class="badge-studio" title="Eclipse Open-Source Edition">OPEN SOURCE</span>
 
         <!-- Live Server Status Pill -->
         <div id="statusPill" class="status-pill status-starting" title="Trạng thái máy chủ">
@@ -1664,30 +1664,28 @@
             </div>
           </div>
 
-          <!-- 3. System & Pro License Section -->
+          <!-- 3. Customizable Eclipse Features Section -->
           <div class="license-card">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
               <span class="form-group-title" style="color: var(--accent-gold);">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>
-                <span data-i18n="lbl_license_pro">Bản quyền Eclipse Pro (Lifetime)</span>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+                <span>Tính năng Tùy biến Eclipse (Mã nguồn mở)</span>
               </span>
-              <button class="btn-secondary" onclick="copyHwid()" style="padding: 4px 8px; font-size: 11px;">
-                <span data-i18n="btn_copy_hwid">Copy Mã máy (HWID)</span>
-              </button>
             </div>
 
-            <div id="proActiveNotice" style="display: none; font-size: 12px; color: var(--accent-emerald);">
-              👑 <strong data-i18n="lbl_pro_active">Đã kích hoạt vĩnh viễn (Lifetime Active)</strong> — Toàn quyền sử dụng Radar IP, Dual Domain & không giới hạn thiết bị.
-            </div>
-
-            <div id="proActivationForm" style="display: flex; flex-direction: column; gap: 8px;">
-              <div style="display: flex; gap: 8px;">
-                <input id="licenseKeyInput" type="text" class="form-input tabular-nums" placeholder="Nhập License Key Pro..." />
-                <button class="btn-secondary" onclick="activateLicense()" style="background: var(--primary); color: #fff; border: none;">
-                  <span data-i18n="btn_activate">Kích hoạt</span>
-                </button>
-              </div>
-              <span id="hwidDisplay" style="font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">HWID: ECL-0000-0000-0000</span>
+            <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
+              <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;">
+                <span><strong>Radar Soi Khách</strong> — Theo dõi IP, vị trí &amp; thiết bị người xem link</span>
+                <input id="ccFeatRadar" type="checkbox" checked onchange="toggleFeatureFlag('radar_visitor_ip', this.checked)" />
+              </label>
+              <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;">
+                <span><strong>Tách biệt Tên miền Đôi</strong> — Bảo vệ tên miền Admin khi share public</span>
+                <input id="ccFeatDualDomain" type="checkbox" checked onchange="toggleFeatureFlag('dual_domain_isolation', this.checked)" />
+              </label>
+              <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;">
+                <span><strong>Ủy quyền Thiết bị Không Giới Hạn</strong> — Tắt để giới hạn tối đa 2 thiết bị</span>
+                <input id="ccFeatUnlimitedDevices" type="checkbox" checked onchange="toggleFeatureFlag('unlimited_remote_devices', this.checked)" />
+              </label>
             </div>
           </div>
         </div>
@@ -2265,7 +2263,11 @@
       firewall_open: false,
       lang: 'vi',
       theme: 'dark',
-      is_pro: false,
+      features: {
+        radar_visitor_ip: true,
+        dual_domain_isolation: true,
+        unlimited_remote_devices: true
+      },
       hwid: 'ECL-0000-0000-0000',
       is_first_run: false,
       env_config: {
@@ -2449,16 +2451,14 @@
       updatePowerButton();
       renderUpdatePill();
 
-      // Badge Pro
-      const badge = document.getElementById('badgePro');
-      if (badge) {
-        if (state.is_pro) {
-          badge.className = 'badge-pro';
-          badge.textContent = '👑 PRO';
-        } else {
-          badge.className = 'badge-studio';
-          badge.textContent = 'STUDIO';
-        }
+      // Feature Toggles Sync
+      if (state.features) {
+        const rChk = document.getElementById('ccFeatRadar');
+        const dChk = document.getElementById('ccFeatDualDomain');
+        const uChk = document.getElementById('ccFeatUnlimitedDevices');
+        if (rChk) rChk.checked = state.features.radar_visitor_ip !== false;
+        if (dChk) dChk.checked = state.features.dual_domain_isolation !== false;
+        if (uChk) uChk.checked = state.features.unlimited_remote_devices !== false;
       }
 
       // Theme & Lang
@@ -2512,22 +2512,6 @@
       if (safeSwitch) safeSwitch.classList.toggle('active', Boolean(state.readonly));
       const autoSwitch = document.getElementById('switchAutostart');
       if (autoSwitch) autoSwitch.classList.toggle('active', Boolean(state.autostart));
-
-      // HWID display in modal
-      const hwidEl = document.getElementById('hwidDisplay');
-      if (hwidEl) hwidEl.textContent = `HWID: ${state.hwid || 'ECL-0000-0000-0000'}`;
-
-      const proNotice = document.getElementById('proActiveNotice');
-      const proForm = document.getElementById('proActivationForm');
-      if (proNotice && proForm) {
-        if (state.is_pro) {
-          proNotice.style.display = 'block';
-          proForm.style.display = 'none';
-        } else {
-          proNotice.style.display = 'none';
-          proForm.style.display = 'flex';
-        }
-      }
 
       renderFirebaseGatewayCard(state.firebase_gateway);
 
@@ -2797,20 +2781,16 @@
       input.type = (input.type === 'password') ? 'text' : 'password';
     }
 
-    async function activateLicense() {
-      const keyInput = document.getElementById('licenseKeyInput');
-      const key = keyInput ? keyInput.value.trim() : '';
-      if (!key) {
-        showToast('Vui lòng nhập License Key!', 'error');
-        return;
-      }
-      const res = await bridgeCall('activate_license', key);
+    async function toggleFeatureFlag(featureKey, enabled) {
+      const res = await bridgeCall('set_feature_flag', featureKey, Boolean(enabled));
       if (res && res.success) {
-        showToast(res.message || 'Kích hoạt Pro thành công!', 'success');
-        state.is_pro = true;
-        updateState({ is_pro: true });
+        if (res.features) {
+          state.features = res.features;
+          updateState({ features: res.features });
+        }
+        showToast(enabled ? 'Đã bật tính năng tùy biến!' : 'Đã tắt tính năng tùy biến!', 'success');
       } else {
-        showToast(res && res.message ? res.message : 'Kích hoạt thất bại!', 'error');
+        showToast((res && res.message) || 'Không thể lưu tùy biến tính năng!', 'error');
       }
     }
 

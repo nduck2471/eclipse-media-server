@@ -9,12 +9,11 @@ use std::time::Duration;
 use eclipse_core::config::{
     clean_windows_path, get_lan_ip_address, read_env_file, save_env_values, AppConfig, APP_VERSION,
 };
-use eclipse_core::db::get_setting;
+use eclipse_core::db::{get_feature_flags, get_setting, set_feature_flag};
 use eclipse_core::firebase_gateway::{
     deploy_gateway_to_firebase, is_valid_trycloudflare_origin, parse_service_account,
     sync_tunnel_url_to_firestore,
 };
-use eclipse_core::license::{activate_license_key, get_license_info};
 use eclipse_core::updater::{check_for_updates, verify_file_sha256};
 use eclipse_server::{build_router, AppState};
 use serde::Serialize;
@@ -70,7 +69,7 @@ const BRIDGE_METHODS: &[&str] = &[
     "set_language",
     "set_theme",
     "save_settings",
-    "activate_license",
+    "set_feature_flag",
     "clear_logs",
     "minimize_window",
     "hide_to_tray",
@@ -321,12 +320,11 @@ impl DesktopController {
             "dark".to_string()
         };
 
-        let is_dev = is_dev_unrestricted(&cfg);
-        let license = self
+        let features = self
             .app_state
             .db
-            .with_conn(|conn| Ok(get_license_info(&cfg.env_file, Some(conn), is_dev)))
-            .unwrap_or_else(|_| get_license_info(&cfg.env_file, None, is_dev));
+            .with_conn(|conn| Ok(get_feature_flags(conn)))
+            .unwrap_or_default();
 
         let update = self
             .update_state
@@ -403,8 +401,7 @@ impl DesktopController {
             "os_platform": os_platform,
             "version": cfg.app_version,
             "app_version": cfg.app_version,
-            "is_pro": license.is_pro,
-            "hwid": license.hwid,
+            "features": features,
             "is_first_run": is_first_run,
             "env_config": env_cfg,
             "firebase_gateway": {
@@ -1169,25 +1166,23 @@ impl DesktopController {
                 }
                 Ok(json!({ "success": true }))
             }
-            "activate_license" => {
+            "set_feature_flag" => {
                 let key = args
                     .first()
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
                     .trim()
                     .to_string();
-                let env_file = self.read_cfg().env_file;
+                let enabled = args.get(1).and_then(|v| v.as_bool()).unwrap_or(true);
                 let res = self
                     .app_state
                     .db
-                    .with_conn(|conn| Ok(activate_license_key(&env_file, conn, &key)))
+                    .with_conn(|conn| Ok(set_feature_flag(conn, &key, enabled)))
                     .map_err(|e| e.to_string())?;
                 match res {
-                    Ok(msg) => {
-                        self.app_state
-                            .push_log("👑 Kích hoạt thành công bản quyền Eclipse Pro Lifetime!");
+                    Ok(features) => {
                         self.emit_state().await;
-                        Ok(json!({ "success": true, "message": msg }))
+                        Ok(json!({ "success": true, "features": features }))
                     }
                     Err(msg) => Ok(json!({ "success": false, "message": msg })),
                 }
@@ -1227,37 +1222,6 @@ fn normalize_http_url(raw: &str) -> String {
     } else {
         format!("https://{v}")
     }
-}
-
-fn is_dev_unrestricted(cfg: &AppConfig) -> bool {
-    let env_map = read_env_file(&cfg.env_file);
-    let lookup = |key: &str| -> Option<String> {
-        std::env::var(key)
-            .ok()
-            .or_else(|| env_map.get(key).cloned())
-    };
-    let is_truthy = |v: &str| {
-        matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "1" | "true" | "yes" | "on"
-        )
-    };
-    if let Some(val) = lookup("ECLIPSE_OWNER_EDITION") {
-        if is_truthy(&val) {
-            return true;
-        }
-        if matches!(
-            val.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "no" | "off"
-        ) {
-            return false;
-        }
-    }
-    let restricted = lookup("ECLIPSE_RELEASE_RESTRICTED")
-        .or_else(|| lookup("IS_RELEASE_RESTRICTED"))
-        .map(|v| is_truthy(&v))
-        .unwrap_or(false);
-    !restricted
 }
 
 #[cfg(any(target_os = "macos", test))]

@@ -214,6 +214,43 @@ pub fn set_setting(conn: &Connection, key: &str, value: &str) -> Result<(), rusq
     Ok(())
 }
 
+fn parse_bool_setting(val: &str, default: bool) -> bool {
+    match val.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => true,
+        "0" | "false" | "no" | "off" => false,
+        _ => default,
+    }
+}
+
+/// Reads customizable Eclipse feature toggles from SQLite `settings` (all enabled by default).
+pub fn get_feature_flags(conn: &Connection) -> crate::models::FeatureFlagsDto {
+    let radar = get_setting(conn, "feature_radar_visitor_ip", "1");
+    let dual = get_setting(conn, "feature_dual_domain_isolation", "1");
+    let unlimited = get_setting(conn, "feature_unlimited_remote_devices", "1");
+    crate::models::FeatureFlagsDto {
+        radar_visitor_ip: parse_bool_setting(&radar, true),
+        dual_domain_isolation: parse_bool_setting(&dual, true),
+        unlimited_remote_devices: parse_bool_setting(&unlimited, true),
+    }
+}
+
+/// Updates a customizable Eclipse feature toggle in SQLite `settings` and returns the updated flags.
+pub fn set_feature_flag(
+    conn: &Connection,
+    feature_key: &str,
+    enabled: bool,
+) -> Result<crate::models::FeatureFlagsDto, String> {
+    let db_key = match feature_key.trim() {
+        "radar_visitor_ip" => "feature_radar_visitor_ip",
+        "dual_domain_isolation" => "feature_dual_domain_isolation",
+        "unlimited_remote_devices" => "feature_unlimited_remote_devices",
+        other => return Err(format!("Tính năng tùy biến không hợp lệ: {other}")),
+    };
+    set_setting(conn, db_key, if enabled { "1" } else { "0" })
+        .map_err(|e| format!("Không thể lưu cấu hình tính năng: {e}"))?;
+    Ok(get_feature_flags(conn))
+}
+
 /// Loads tags for a batch of `rel_path` entries, chunking at 800 items to stay below SQLite bind limits.
 pub fn fetch_tags_map(
     conn: &Connection,
