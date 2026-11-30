@@ -50,8 +50,8 @@ body[data-theme="eclipse"] {
   --th-bg-card: #18181c;
   --th-bg-hover: #242220;
   --th-border: #27272a;
-  --th-accent: #c25e1a;
-  --th-accent-hover: #d46d27;
+  --th-accent: #b04c10;
+  --th-accent-hover: #963d0b;
   --th-gold: #d4a359;
   --th-text-main: #f4f4f5;
   --th-text-muted: #9e988f;
@@ -82,8 +82,8 @@ html.light-mode {
   --th-bg-card: #ffffff;
   --th-bg-hover: #f1f5f9;
   --th-border: #e2e8f0;
-  --th-accent: #ea580c;
-  --th-accent-hover: #c2410c;
+  --th-accent: #b04c10;
+  --th-accent-hover: #963d0b;
   --th-gold: #c25e1a;
   --th-text-main: #0f172a;
   --th-text-muted: #475569;

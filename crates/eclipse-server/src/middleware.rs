@@ -25,9 +25,9 @@ const CSP_POLICY: &str = concat!(
     "default-src 'self'; ",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com; ",
     "style-src 'self' 'unsafe-inline'; ",
-    "img-src 'self' data: blob: https://api.qrserver.com; ",
+    "img-src 'self' data: blob:; ",
     "media-src 'self' blob: data:; ",
-    "connect-src 'self' blob: data: https://api.qrserver.com https://ipinfo.io; ",
+    "connect-src 'self' blob: data: https://ipinfo.io; ",
     "font-src 'self' data:; ",
     "object-src 'none'; ",
     "frame-ancestors 'self';"

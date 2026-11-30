@@ -26,6 +26,7 @@ rand.workspace = true
 bytes.workspace = true
 image.workspace = true
 reqwest.workspace = true
+qrcode.workspace = true
 
 [dev-dependencies]
 zip.workspace = true

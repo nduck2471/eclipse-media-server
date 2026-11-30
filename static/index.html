@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#111114" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -471,8 +471,8 @@
       box-shadow: 0 1px 3px rgba(28, 25, 23, 0.06);
     }
     body[data-theme="light"] .media-card:hover {
-      border-color: rgba(194, 94, 26, 0.5) !important;
-      box-shadow: 0 8px 20px rgba(194, 94, 26, 0.10);
+      border-color: rgba(176, 76, 16, 0.5) !important;
+      box-shadow: 0 8px 20px rgba(28, 25, 23, 0.08);
     }
     body[data-theme="light"] .media-row:hover {
       background-color: #f5f5f4 !important;
@@ -621,10 +621,10 @@
     }
     body[data-theme="light"] .media-card .select-btn.bg-\[\#c25e1a\],
     html[data-theme="light"] .media-card .select-btn.bg-\[\#c25e1a\] {
-      background-color: #c25e1a !important;
+      background-color: #b04c10 !important;
       color: #ffffff !important;
       border-color: #d4a359 !important;
-      box-shadow: 0 2px 8px rgba(194, 94, 26, 0.35) !important;
+      box-shadow: 0 2px 6px rgba(28, 25, 23, 0.14) !important;
     }
     body[data-theme="light"] .media-card .absolute.top-2.right-2 button,
     html[data-theme="light"] .media-card .absolute.top-2.right-2 button {
@@ -1094,14 +1094,14 @@
     #miniAudioDock,
     #uploadProgressDock {
       border-color: rgba(212, 163, 89, 0.35) !important;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 1px 1px rgba(212, 163, 89, 0.2) !important;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55) !important;
     }
     body[data-theme="light"] #selectionBar,
     body[data-theme="light"] #clipboardBar,
     body[data-theme="light"] #miniAudioDock,
     body[data-theme="light"] #uploadProgressDock {
       border-color: #fed7aa !important;
-      box-shadow: 0 14px 36px rgba(194, 94, 26, 0.12), 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+      box-shadow: 0 14px 36px rgba(28, 25, 23, 0.12), 0 1px 3px rgba(0, 0, 0, 0.05) !important;
     }
 
     /* === IMPECCABLE ANIMATE: MOTION SYSTEM === */
@@ -1386,7 +1386,8 @@
     .bg-\[\#111114\] { background-color: #111114; }
     .bg-\[\#111114\]\/95 { background-color: rgba(17, 17, 20, 0.95); }
     .bg-\[\#18181c\] { background-color: #18181c; }
-    .bg-\[\#c25e1a\] { background-color: #c25e1a; }
+    .bg-\[\#b04c10\] { background-color: #b04c10; }
+    .bg-\[\#c25e1a\] { background-color: #b04c10; }
     .bg-\[\#c25e1a\]\/15 { background-color: rgba(194, 94, 26, 0.15); }
     .bg-\[\#c25e1a\]\/20 { background-color: rgba(194, 94, 26, 0.20); }
     .bg-\[\#d4a359\] { background-color: #d4a359; }
@@ -1396,7 +1397,8 @@
     .hover\:bg-\[\#18181c\]:hover { background-color: #18181c; }
     .hover\:bg-\[\#242220\]:hover { background-color: #242220; }
     .hover\:bg-\[\#c25e1a\]\/20:hover { background-color: rgba(194, 94, 26, 0.20); }
-    .hover\:bg-\[\#d46d27\]:hover { background-color: #d46d27; }
+    .hover\:bg-\[\#963d0b\]:hover { background-color: #963d0b; }
+    .hover\:bg-\[\#d46d27\]:hover { background-color: #963d0b; }
 
     .text-\[\#f5ede0\] { color: #f5ede0; }
     .text-\[\#e2ded6\] { color: #e2ded6; }
@@ -1616,9 +1618,9 @@
       background-color: #ffffff;
     }
     .studio-switch:has(input:checked) {
-      background: linear-gradient(90deg, #c25e1a, #d4a359);
+      background: linear-gradient(90deg, #b04c10, #d4a359);
       border-color: #d4a359;
-      box-shadow: 0 0 12px rgba(212, 163, 89, 0.35);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
     }
     body[data-theme="light"] .studio-switch {
       background-color: #e7e5e4;
@@ -1707,12 +1709,12 @@
         </div>
         <div class="min-w-0">
           <p id="uploadDockTitle" class="text-xs font-bold truncate text-[#f5ede0]">Đang tải lên...</p>
-          <p id="uploadDockCounter" class="text-[10px] text-[#9e988f]">0 / 0 tệp</p>
+          <p id="uploadDockCounter" class="text-[11px] text-[#9e988f]">0 / 0 tệp</p>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <span id="uploadDockSpeed" class="text-[11px] font-mono text-[#d4a359] font-semibold">0 MB/s</span>
-        <button onclick="cancelActiveUploads()" class="p-1 rounded-lg bg-[#18181c] hover:bg-rose-600/80 text-[#9e988f] hover:text-white transition" title="Hủy tải lên">
+        <button onclick="cancelActiveUploads()" class="p-1 rounded-lg bg-[#18181c] hover:bg-rose-600/80 text-[#9e988f] hover:text-white transition" title="Hủy tải lên" aria-label="Hủy tải lên">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -1720,19 +1722,19 @@
     <div class="w-full bg-[#09090b] rounded-full h-2 overflow-hidden border border-white/10">
       <div id="uploadDockBar" class="bg-gradient-to-r from-[#c25e1a] to-[#d4a359] h-full w-0 transition-all duration-150"></div>
     </div>
-    <div class="flex items-center justify-between text-[10px] text-[#9e988f] font-mono">
+    <div class="flex items-center justify-between text-[11px] text-[#9e988f] font-mono">
       <span id="uploadDockBytes">0 MB / 0 MB</span>
       <span id="uploadDockPercent" class="font-bold text-[#d4a359]">0%</span>
     </div>
   </div>
 
   <!-- MÀN HÌNH ĐĂNG NHẬP -->
-  <div id="loginModal" class="fixed inset-0 bg-[#09090b]/95 z-50 flex items-center justify-center p-4 hidden">
+  <div id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle" class="fixed inset-0 bg-[#09090b]/95 z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-[#111114] border border-[#d4a359]/25 rounded-2xl p-8 w-full max-w-sm shadow-2xl text-center">
       <div class="w-16 h-16 bg-[#09090b] border border-[#d4a359]/30 p-2 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
         <img src="/icons/eclipse_logo.png" alt="EclipseDrive" class="w-full h-full object-contain rounded-xl" />
       </div>
-      <h1 class="text-xl font-bold mb-1 text-[#f5ede0]" data-i18n="login_title">EclipseDrive Studio</h1>
+      <h1 id="loginModalTitle" class="text-xl font-bold mb-1 text-[#f5ede0]" data-i18n="login_title">EclipseDrive Studio</h1>
       <p class="text-[#9e988f] text-xs mb-6" data-i18n="login_desc">Nhập mật khẩu quản trị để truy cập hệ thống</p>
       <input id="loginPassword" type="password" data-i18n-placeholder="login_pwd_placeholder" placeholder="Mật khẩu quản trị..."
         class="w-full bg-[#09090b] border border-white/10 rounded-xl px-4 py-3 text-center text-lg text-[#f5ede0] focus:outline-none focus:border-[#d4a359] mb-3"
@@ -1743,7 +1745,7 @@
           onkeydown="if(event.key==='Enter') doLogin()" />
       </div>
       <button onclick="doLogin()" data-i18n="login_btn"
-        class="w-full bg-[#c25e1a] hover:bg-[#d46d27] text-white active:scale-[0.99] transition font-semibold py-3 rounded-xl shadow-lg">
+        class="w-full bg-[#b04c10] hover:bg-[#963d0b] text-white active:scale-[0.99] transition font-semibold py-3 rounded-xl shadow-lg">
         Đăng nhập
       </button>
       <p id="loginError" class="text-rose-400 text-xs mt-3 hidden"></p>
@@ -1759,7 +1761,7 @@
       <!-- 3 Gạch: Nút duyệt hệ thống chính -->
       <button id="sidebarToggleBtn" onclick="toggleSidebar()" 
         class="w-8 h-8 rounded-xl bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#d4a359] hover:text-white transition flex items-center justify-center shrink-0 active:scale-95 cursor-pointer shadow-xs" 
-        title="Mở thanh điều hướng / duyệt thư mục (3 gạch)">
+        title="Mở thanh điều hướng / duyệt thư mục (3 gạch)" aria-label="Bật/tắt thanh điều hướng">
         <i data-lucide="menu" class="w-4 h-4"></i>
       </button>
 
@@ -1771,8 +1773,8 @@
         <span class="font-bold text-sm text-[#f5ede0] tracking-tight hidden sm:inline">EclipseDrive</span>
       </div>
 
-      <span id="headerProBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/35 flex items-center gap-1 cursor-pointer shrink-0" onclick="openSettingsTabLicense()" title="Phiên bản Eclipse Pro Lifetime"><i data-lucide="crown" class="w-3 h-3 shrink-0"></i> PRO</span>
-      <span id="readOnlyHeaderBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#d4a359]/15 text-[#d4a359] border border-[#d4a359]/35 shrink-0 flex items-center gap-1"><i data-lucide="lock" class="w-3 h-3 shrink-0"></i> SAFE</span>
+      <span id="headerProBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/35 flex items-center gap-1 cursor-pointer shrink-0" onclick="openSettingsTabLicense()" title="Phiên bản Eclipse Pro Lifetime"><i data-lucide="crown" class="w-3 h-3 shrink-0"></i> PRO</span>
+      <span id="readOnlyHeaderBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#d4a359]/15 text-[#d4a359] border border-[#d4a359]/35 shrink-0 flex items-center gap-1"><i data-lucide="lock" class="w-3 h-3 shrink-0"></i> SAFE</span>
       
       <span class="text-[#9e988f] opacity-40 select-none shrink-0">/</span>
 
@@ -1821,7 +1823,7 @@
           <input id="searchInput" type="text" data-i18n-placeholder="search_placeholder" placeholder="Tìm tệp, EXIF, tag..."
             class="w-full bg-transparent text-xs text-[#f5ede0] focus:outline-none min-w-0"
             oninput="debounceSearch()" />
-          <button onclick="resetFilters()" data-i18n-title="reset_filter" title="Xóa bộ lọc"
+          <button onclick="resetFilters()" data-i18n-title="reset_filter" title="Xóa bộ lọc" aria-label="Xóa bộ lọc tìm kiếm"
             class="text-[#9e988f] hover:text-white shrink-0 px-0.5 text-[11px] inline-flex items-center">
             <i data-lucide="x" class="w-3 h-3"></i>
           </button>
@@ -1836,11 +1838,19 @@
         <span class="text-xs font-semibold hidden md:inline">Swipe Tag</span>
       </button>
 
+      <!-- Nút Thư mục mới trực tiếp trên Header -->
+      <button type="button" onclick="promptNewFolder()" id="headerNewFolderBtn"
+        class="h-8 px-2.5 rounded-xl bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#f5ede0] flex items-center gap-1.5 transition shrink-0 cursor-pointer shadow-xs active:scale-95 text-xs font-semibold"
+        data-i18n-title="new_folder" title="Tạo thư mục mới" aria-label="Tạo thư mục mới">
+        <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i>
+        <span class="hidden lg:inline" data-i18n="new_folder">Thư mục mới</span>
+      </button>
+
       <!-- Nút Tải lên -->
       <div id="uploadMenuWrapper" class="inline-flex">
         <button type="button" onclick="openUploadChoiceModal()" id="uploadFilesBtn"
-          class="h-8 bg-[#c25e1a] hover:bg-[#d46d27] text-white px-2.5 sm:px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95 border border-[#c25e1a] select-none cursor-pointer"
-          title="Tải lên tệp tin hoặc cả thư mục">
+          class="h-8 bg-[#b04c10] hover:bg-[#963d0b] text-white px-2.5 sm:px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95 border border-[#b04c10] select-none cursor-pointer"
+          title="Tải lên tệp tin hoặc cả thư mục" aria-label="Tải lên tệp tin hoặc thư mục">
           <svg class="w-3.5 h-3.5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
             <polyline points="17 8 12 3 7 8"/>
@@ -1864,7 +1874,7 @@
       <div class="relative">
         <button type="button" onclick="toggleViewOptionsPopover(event)" id="viewOptionsTriggerBtn"
           class="h-8 w-8 rounded-xl bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#d4a359] flex items-center justify-center transition shrink-0 cursor-pointer shadow-xs active:scale-95"
-          data-i18n-title="view_options" title="Tùy chọn hiển thị: Sắp xếp, Thu phóng, Chế độ xem">
+          data-i18n-title="view_options" title="Tùy chọn hiển thị: Sắp xếp, Thu phóng, Chế độ xem" aria-label="Tùy chọn hiển thị">
           <i data-lucide="sliders" class="w-4 h-4 text-[#d4a359]"></i>
         </button>
 
@@ -1873,10 +1883,10 @@
           class="hidden absolute right-0 top-full mt-1.5 w-68 bg-[#111114] border border-[#d4a359]/35 rounded-2xl p-3.5 shadow-2xl z-50 text-xs">
           <!-- 1. Chế độ xem (Grid / List) -->
           <div class="mb-3">
-            <div class="text-[10px] text-[#9e988f] mb-1.5 font-semibold uppercase tracking-wider">Chế độ xem</div>
+            <div class="text-[11px] text-[#9e988f] mb-1.5 font-semibold uppercase tracking-wider">Chế độ xem</div>
             <div class="grid grid-cols-2 gap-1.5 p-1 bg-[#09090b] rounded-xl border border-white/5">
               <button type="button" onclick="setViewMode('grid')" id="viewModeGridBtn"
-                class="py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-[#c25e1a] text-white transition">
+                class="py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-[#b04c10] text-white transition">
                 <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Lưới
               </button>
               <button type="button" onclick="setViewMode('list')" id="viewModeListBtn"
@@ -1888,7 +1898,7 @@
 
           <!-- 2. Sắp xếp theo -->
           <div class="mb-3">
-            <div class="text-[10px] text-[#9e988f] mb-1.5 font-semibold uppercase tracking-wider">Sắp xếp theo</div>
+            <div class="text-[11px] text-[#9e988f] mb-1.5 font-semibold uppercase tracking-wider">Sắp xếp theo</div>
             <div class="relative">
               <select id="sortBySelect" onchange="onSortPrefChange(this.value)"
                 class="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#f5ede0] font-medium focus:outline-none focus:border-[#d4a359] appearance-none pr-7 cursor-pointer">
@@ -1905,7 +1915,7 @@
 
           <!-- 2B. Nhóm theo thể loại (kiểu File Explorer) -->
           <div class="mb-3">
-            <div class="text-[10px] text-[#9e988f] mb-1.5 font-semibold uppercase tracking-wider" data-i18n="group_by">Nhóm theo</div>
+            <div class="text-[11px] text-[#9e988f] mb-1.5 font-semibold uppercase tracking-wider" data-i18n="group_by">Nhóm theo</div>
             <div class="relative">
               <select id="groupBySelect" onchange="onGroupPrefChange(this.value)"
                 class="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#f5ede0] font-medium focus:outline-none focus:border-[#d4a359] appearance-none pr-7 cursor-pointer">
@@ -1921,23 +1931,23 @@
 
           <!-- 3. Kích thước thẻ (Zoom Controller) -->
           <div>
-            <div class="flex items-center justify-between text-[10px] text-[#9e988f] mb-1.5">
+            <div class="flex items-center justify-between text-[11px] text-[#9e988f] mb-1.5">
               <span class="font-semibold uppercase tracking-wider">Kích thước thẻ</span>
               <span id="gridZoomVal" class="font-mono text-[#d4a359] font-bold tabular-nums">240px</span>
             </div>
             <div id="gridZoomController" class="flex items-center gap-2">
               <button type="button" onclick="stepGridZoom(-24)"
                 class="w-7 h-7 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 flex items-center justify-center font-mono font-bold text-[#e2ded6] hover:text-white transition"
-                data-i18n-title="studio_zoom_out" title="Thu nhỏ thẻ (Phím [)">−</button>
+                data-i18n-title="studio_zoom_out" title="Thu nhỏ thẻ (Phím [)" aria-label="Thu nhỏ thẻ">−</button>
               <input id="gridZoomSlider" type="range" min="160" max="400" step="20" value="240"
                 oninput="setGridCardMinWidth(this.value)"
                 class="flex-1 h-1.5 accent-[#c25e1a] cursor-pointer"
-                title="Thu phóng kích thước thẻ (Phím [ hoặc ])" />
+                title="Thu phóng kích thước thẻ (Phím [ hoặc ])" aria-label="Thu phóng kích thước thẻ" />
               <button type="button" onclick="stepGridZoom(24)"
                 class="w-7 h-7 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 flex items-center justify-center font-mono font-bold text-[#e2ded6] hover:text-white transition"
-                data-i18n-title="studio_zoom_in" title="Phóng to thẻ (Phím ])">+</button>
+                data-i18n-title="studio_zoom_in" title="Phóng to thẻ (Phím ])" aria-label="Phóng to thẻ">+</button>
             </div>
-            <div class="flex justify-between items-center text-[10px] text-[#9e988f] opacity-75 mt-1.5">
+            <div class="flex justify-between items-center text-[11px] text-[#9e988f] opacity-75 mt-1.5">
               <span>Phím tắt: <kbd class="font-mono px-1 py-0.5 rounded bg-[#18181c] border border-white/10 text-[#d4a359]">[</kbd></span>
               <span><kbd class="font-mono px-1 py-0.5 rounded bg-[#18181c] border border-white/10 text-[#d4a359]">]</kbd></span>
             </div>
@@ -1950,7 +1960,7 @@
       <!-- Chuyển Sáng / Tối (Theme) -->
       <button onclick="toggleQuickLightDark(event)" id="quickThemeToggleBtn"
         class="h-8 w-8 rounded-xl text-xs font-semibold flex items-center justify-center border border-white/10 text-[#e2ded6] hover:text-white bg-[#18181c] hover:bg-[#242220] transition shrink-0"
-        title="Chuyển nhanh giao diện Sáng / Tối">
+        title="Chuyển nhanh giao diện Sáng / Tối" aria-label="Chuyển giao diện sáng tối">
         <span id="quickThemeToggleIcon" class="inline-flex items-center justify-center"><i data-lucide="sun" class="w-4 h-4"></i></span>
         <span id="quickThemeToggleLabel" class="hidden">Sáng</span>
       </button>
@@ -1958,7 +1968,7 @@
       <!-- Cài đặt -->
       <button onclick="openSettingsModal()" id="settingsTopBtn"
         class="h-8 bg-[#18181c] hover:bg-[#242220] px-2.5 sm:px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-[#d4a359]/30 text-[#f5ede0] hover:border-[#d4a359] transition shrink-0"
-        data-i18n-title="settings_btn" title="Cài đặt Hệ thống & Giao diện">
+        data-i18n-title="settings_btn" title="Cài đặt Hệ thống & Giao diện" aria-label="Cài đặt hệ thống">
         <svg class="w-3.5 h-3.5 text-[#d4a359] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
           <circle cx="12" cy="12" r="3"/>
@@ -1969,7 +1979,7 @@
       <!-- Chi tiết EXIF (Inspector Toggle) -->
       <button onclick="toggleInspectorDrawer()" id="headerInspectorBtn"
         class="h-8 w-8 rounded-xl flex items-center justify-center border border-white/10 text-[#d4a359] bg-[#18181c] hover:bg-[#242220] transition shrink-0"
-        data-i18n-title="studio_inspector_toggle" title="Đóng / Mở bảng Chi tiết EXIF (Phím I)">
+        data-i18n-title="studio_inspector_toggle" title="Đóng / Mở bảng Chi tiết EXIF (Phím I)" aria-label="Bật/tắt bảng chi tiết EXIF">
         <i data-lucide="info" class="w-4 h-4"></i>
       </button>
     </div>
@@ -1992,47 +2002,52 @@
         <!-- SECTION 1: TRUY CẬP NHANH -->
         <div>
           <div class="flex items-center justify-between px-2 mb-1.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-[#9e988f] font-mono flex items-center gap-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#9e988f] font-mono flex items-center gap-1.5">
               <i data-lucide="zap" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span data-i18n="nav_recent_files">TRUY CẬP NHANH</span>
             </span>
-            <button onclick="toggleSidebar()" class="p-1 rounded hover:bg-[#18181c] text-[#9e988f] hover:text-white transition" title="Thu gọn thanh duyệt">
-              <span class="text-[10px] font-bold px-1 select-none">◀</span>
+            <button onclick="toggleSidebar()" class="p-1 rounded hover:bg-[#18181c] text-[#9e988f] hover:text-white transition inline-flex items-center justify-center" title="Thu gọn thanh duyệt" aria-label="Thu gọn thanh điều hướng">
+              <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
             </button>
           </div>
           <div class="space-y-0.5 mb-2.5">
             <button onclick="navigateTo('')"
               class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs hover:bg-[#18181c] text-[#e2ded6] hover:text-white text-left font-medium transition">
               <span class="flex items-center gap-2"><i data-lucide="hard-drive" class="w-3.5 h-3.5 text-[#d4a359]"></i> <span data-i18n="nav_root_dir">Thư mục gốc</span></span>
-              <span class="text-[10px] font-mono text-[#9e988f]">ROOT</span>
+              <span class="text-[11px] font-mono text-[#9e988f]">ROOT</span>
             </button>
             <button onclick="showRecentFiles('all')" id="btnRecentAll"
               class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs bg-[#c25e1a]/15 hover:bg-[#c25e1a]/20 text-[#d4a359] text-left font-semibold border border-[#d4a359]/20 transition group">
               <span class="flex items-center gap-2">
                 <i data-lucide="zap" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span>Mới cập nhật</span>
               </span>
-              <span id="recentCountBadge" class="text-[10px] bg-[#09090b]/80 text-[#d4a359] border border-[#d4a359]/25 px-1.5 py-0.2 rounded font-mono">...</span>
+              <span id="recentCountBadge" class="text-[11px] bg-[#09090b]/80 text-[#d4a359] border border-[#d4a359]/25 px-1.5 py-0.2 rounded font-mono">...</span>
             </button>
             <button type="button" onclick="openSharesManagerModal()" id="btnSidebarShares"
               class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs hover:bg-[#18181c] text-[#e2ded6] hover:text-white text-left font-medium border border-white/10 transition cursor-pointer">
-              <span class="flex items-center gap-2"><i data-lucide="radio" class="w-3.5 h-3.5 text-[#d4a359]"></i> <span>Quản lý Link Chia Sẻ</span></span>
-              <span id="sidebarSharesBadge" class="text-[10px] bg-[#09090b]/80 text-[#d4a359] border border-[#d4a359]/25 px-1.5 py-0.5 rounded font-mono">0</span>
+              <span class="flex items-center gap-2"><i data-lucide="radio" class="w-3.5 h-3.5 text-[#9e988f]"></i> <span>Quản lý Link Chia Sẻ</span></span>
+              <span id="sidebarSharesBadge" class="text-[11px] bg-[#09090b]/80 text-[#d4a359] border border-[#d4a359]/25 px-1.5 py-0.5 rounded font-mono">0</span>
+            </button>
+            <button type="button" onclick="openTrashModal()" id="btnSidebarTrash"
+              class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs hover:bg-[#18181c] text-[#e2ded6] hover:text-white text-left font-medium border border-white/10 transition cursor-pointer">
+              <span class="flex items-center gap-2"><i data-lucide="trash-2" class="w-3.5 h-3.5 text-rose-400"></i> <span data-i18n="trash_title_short">Thùng rác</span></span>
+              <span id="sidebarTrashBadge" class="text-[11px] bg-[#09090b]/80 text-[#9e988f] border border-white/10 px-1.5 py-0.5 rounded font-mono">0</span>
             </button>
             <div class="grid grid-cols-2 gap-1 pt-0.5">
               <button onclick="showRecentFiles('today')"
                 class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] hover:bg-[#18181c] text-[#9e988f] hover:text-[#e2ded6] text-left transition">
-                <i data-lucide="clock" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span class="truncate">24h qua</span>
+                <i data-lucide="clock" class="w-3.5 h-3.5 text-[#9e988f] shrink-0"></i> <span class="truncate">24h qua</span>
               </button>
               <button onclick="showRecentFiles('image')"
                 class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] hover:bg-[#18181c] text-[#9e988f] hover:text-[#e2ded6] text-left transition">
-                <i data-lucide="image" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span class="truncate">Ảnh</span>
+                <i data-lucide="image" class="w-3.5 h-3.5 text-[#9e988f] shrink-0"></i> <span class="truncate">Ảnh</span>
               </button>
               <button onclick="showRecentFiles('video')"
                 class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] hover:bg-[#18181c] text-[#9e988f] hover:text-[#e2ded6] text-left transition">
-                <i data-lucide="film" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span class="truncate">Video</span>
+                <i data-lucide="film" class="w-3.5 h-3.5 text-[#9e988f] shrink-0"></i> <span class="truncate">Video</span>
               </button>
               <button onclick="filterByMediaType('dir')" id="btnFilterFolders"
                 class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] hover:bg-[#18181c] text-[#9e988f] hover:text-[#e2ded6] text-left transition">
-                <i data-lucide="folder" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span class="truncate" data-i18n="nav_all_folders">Thư mục</span>
+                <i data-lucide="folder" class="w-3.5 h-3.5 text-[#9e988f] shrink-0"></i> <span class="truncate" data-i18n="nav_all_folders">Thư mục</span>
               </button>
             </div>
           </div>
@@ -2040,15 +2055,15 @@
           <!-- DANH SÁCH THU NHỎ TỆP VỪA CẬP NHẬT -->
           <div class="pt-2 border-t border-white/5">
             <div class="flex items-center justify-between mb-1 px-2">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-[#9e988f] font-mono flex items-center gap-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[#9e988f] font-mono flex items-center gap-1">
                 <i data-lucide="flame" class="w-3.5 h-3.5 text-[#c25e1a] shrink-0"></i> <span>GẦN ĐÂY</span>
               </span>
-              <button type="button" onclick="loadRecentMiniList(true)" class="p-1 rounded text-[#9e988f] hover:text-white transition" title="Làm mới danh sách tệp mới">
+              <button type="button" onclick="loadRecentMiniList(true)" class="p-1 rounded text-[#9e988f] hover:text-white transition" title="Làm mới danh sách tệp mới" aria-label="Làm mới danh sách gần đây">
                 <i data-lucide="refresh-cw" class="w-3 h-3"></i>
               </button>
             </div>
             <div id="recentMiniListBox" class="space-y-0.5 text-xs pr-0.5 max-h-36 overflow-y-auto custom-scroll">
-              <div class="text-[#9e988f] py-2 text-center text-[11px] italic">Đang tải tệp mới...</div>
+              <div class="text-[#9e988f] py-2 text-center text-xs italic">Đang tải tệp mới...</div>
             </div>
           </div>
         </div>
@@ -2056,16 +2071,16 @@
         <!-- SECTION 2: CÂY THƯ MỤC (FOLDER TREE) -->
         <div class="pt-2 border-t border-white/10">
           <div class="flex items-center justify-between mb-1.5 px-2">
-            <button type="button" onclick="toggleTreeSection()" class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#9e988f] hover:text-[#f5ede0] font-mono transition focus:outline-none" title="Bấm để Thu gọn / Mở rộng cây thư mục">
+            <button type="button" onclick="toggleTreeSection()" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9e988f] hover:text-[#f5ede0] font-mono transition focus:outline-none" title="Bấm để Thu gọn / Mở rộng cây thư mục">
               <span id="treeSectionArrow" class="text-xs">▼</span>
               <span>CÂY THƯ MỤC</span>
-              <span id="treeFolderCount" class="text-[10px] text-[#d4a359] font-mono"></span>
+              <span id="treeFolderCount" class="text-[11px] text-[#d4a359] font-mono"></span>
             </button>
             <div class="flex items-center gap-1">
-              <button type="button" onclick="collapseAllTreeFolders()" class="px-1.5 py-0.5 rounded bg-[#18181c] hover:bg-[#242220] text-[#9e988f] hover:text-white transition text-[10px]" title="Thu gọn toàn bộ nhánh">
+              <button type="button" onclick="collapseAllTreeFolders()" class="px-1.5 py-0.5 rounded bg-[#18181c] hover:bg-[#242220] text-[#9e988f] hover:text-white transition text-[11px]" title="Thu gọn toàn bộ nhánh">
                 Thu gọn
               </button>
-              <button type="button" onclick="loadFolderTree()" class="p-1 rounded text-[#9e988f] hover:text-white transition" title="Làm mới cây thư mục">
+              <button type="button" onclick="loadFolderTree()" class="p-1 rounded text-[#9e988f] hover:text-white transition" title="Làm mới cây thư mục" aria-label="Làm mới cây thư mục">
                 <i data-lucide="refresh-cw" class="w-3 h-3"></i>
               </button>
             </div>
@@ -2075,18 +2090,18 @@
               oninput="filterSidebarFolderTree(this.value)"
               class="w-full bg-[#09090b] border border-white/10 rounded-lg px-2.5 py-1 text-[11px] text-[#e2ded6] focus:outline-none focus:border-[#d4a359]" />
           </div>
-          <div id="folderTreeBox" class="max-h-60 overflow-y-auto custom-scroll space-y-0.5 text-xs text-[#e2ded6] pr-1 py-1.5 bg-[#09090b] rounded-xl border border-white/5 transition-all duration-200">
-            <div class="text-[#9e988f] py-3 text-center text-[11px] italic">Đang nạp cây thư mục...</div>
+          <div id="folderTreeBox" class="max-h-60 overflow-y-auto custom-scroll space-y-0.5 text-xs text-[#e2ded6] px-1.5 py-1.5 bg-[#09090b] rounded-xl border border-white/5 transition-all duration-200">
+            <div class="text-[#9e988f] py-3 text-center text-xs italic">Đang nạp cây thư mục...</div>
           </div>
         </div>
 
         <!-- SECTION 3: NHÃN TAG -->
         <div class="pt-2 border-t border-white/10">
           <div class="flex items-center justify-between mb-2 px-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-[#9e988f] font-mono" data-i18n="nav_filter_tags">NHÃN TAG</span>
-            <div class="flex items-center gap-0.5 bg-[#09090b] border border-white/10 p-0.5 rounded-lg text-[10px] font-mono">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#9e988f] font-mono" data-i18n="nav_filter_tags">NHÃN TAG</span>
+            <div class="flex items-center gap-0.5 bg-[#09090b] border border-white/10 p-1 rounded-lg text-[11px] font-mono">
               <button id="modeAND" onclick="setTagMode('AND')"
-                class="px-2 py-0.5 rounded bg-[#c25e1a] text-white font-semibold">AND</button>
+                class="px-2 py-0.5 rounded bg-[#b04c10] text-white font-semibold">AND</button>
               <button id="modeOR" onclick="setTagMode('OR')" class="px-2 py-0.5 rounded text-[#9e988f]">OR</button>
             </div>
           </div>
@@ -2102,10 +2117,10 @@
               data-i18n-title="tag_auto_color_hint" title="Màu Tag tự động tối ưu tương phản cho chữ trắng"
               class="w-7 h-7 rounded-lg bg-transparent cursor-pointer border border-white/10 shrink-0" />
             <button type="button" onclick="randomizeNewTagColor()"
-              data-i18n-title="tag_auto_color_hint" title="Đổi màu tự động (Tương phản cao cho chữ trắng)"
+              data-i18n-title="tag_auto_color_hint" title="Đổi màu tự động (Tương phản cao cho chữ trắng)" aria-label="Đổi màu tag ngẫu nhiên"
               class="px-2 py-1.5 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-xs shrink-0 transition inline-flex items-center justify-center"><i data-lucide="dice" class="w-3.5 h-3.5"></i></button>
-            <button type="button" onclick="createNewTag()"
-              class="bg-[#c25e1a] hover:bg-[#d46d27] text-white px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">+</button>
+            <button type="button" onclick="createNewTag()" aria-label="Tạo tag mới"
+              class="bg-[#b04c10] hover:bg-[#963d0b] text-white px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">+</button>
           </div>
         </div>
 
@@ -2113,24 +2128,24 @@
 
       <!-- BOTTOM STICKY STORAGE SSD METER CARD -->
       <div id="sidebarStorageFooter" class="p-3 border-t border-white/10 bg-[#0d0d10] space-y-2.5 shrink-0">
-        <div id="sidebarStorageCard" class="p-2.5 rounded-xl border border-white/10 bg-[#111114] text-[11px] space-y-1.5 transition-all">
-          <div class="flex items-center justify-between font-mono text-[10px] text-[#9e988f]">
+        <div id="sidebarStorageCard" class="p-2.5 rounded-xl border border-white/10 bg-[#111114] text-xs space-y-1.5 transition-all">
+          <div class="flex items-center justify-between font-mono text-[11px] text-[#9e988f]">
             <span>Dung lượng máy chủ</span>
             <span id="sidebarDiskRatio" class="font-mono font-semibold text-[#e2ded6]">...</span>
           </div>
           <div class="w-full h-1.5 bg-[#09090b] rounded-full overflow-hidden border border-white/5">
             <div id="sidebarDiskBar" class="h-full rounded-full bg-gradient-to-r from-[#c25e1a] to-[#d4a359] transition-all duration-500" style="width: 0%"></div>
           </div>
-          <p id="diskStatus" class="text-[10px] text-[#9e988f] truncate font-mono">...</p>
+          <p id="diskStatus" class="text-[11px] text-[#9e988f] truncate font-mono">...</p>
           <div class="flex items-center justify-between pt-1 border-t border-white/5">
             <button onclick="triggerFullScan()" id="scanBtn"
-              class="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] bg-[#18181c] hover:bg-[#242220] text-[#d4a359] border border-white/10 font-semibold transition">
+              class="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] bg-[#18181c] hover:bg-[#242220] text-[#d4a359] border border-white/10 font-semibold transition">
               <i data-lucide="refresh-cw" class="w-3 h-3"></i>
               <span data-i18n="scan_disk">Quét lại</span>
             </button>
-            <div class="flex items-center gap-2 text-[10px]">
+            <div class="flex items-center gap-2 text-[11px]">
               <span class="text-[#9e988f] font-mono flex items-center gap-1"><i data-lucide="shield" class="w-3 h-3 text-emerald-400"></i> E2EE</span>
-              <button onclick="logout()" class="text-rose-400 hover:underline font-semibold" data-i18n="logout">Đăng xuất</button>
+              <button onclick="logout()" class="text-rose-400 hover:underline font-semibold text-[11px]" data-i18n="logout">Đăng xuất</button>
             </div>
           </div>
         </div>
@@ -2209,7 +2224,7 @@
             <span class="text-xs font-bold text-[#d4a359] flex items-center gap-1.5 font-mono">
               <i data-lucide="zap" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span>TỆP MỚI CẬP NHẬT VÀO THƯ VIỆN</span>
             </span>
-            <span class="text-[10px] bg-[#d4a359]/15 text-[#d4a359] border border-[#d4a359]/30 px-1.5 py-0.5 rounded-full font-mono" id="rootRecentShelfCount">0</span>
+            <span class="text-[11px] bg-[#d4a359]/15 text-[#d4a359] border border-[#d4a359]/30 px-1.5 py-0.5 rounded-full font-mono" id="rootRecentShelfCount">0</span>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="showRecentFiles('all')" class="text-xs text-[#d4a359] hover:underline font-semibold flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-[#18181c] transition">
@@ -2272,7 +2287,7 @@
           <div>
             <div class="flex items-start justify-between gap-2">
               <h2 id="inspectorItemName" class="font-bold text-sm text-[#f5ede0] break-all leading-snug select-text"></h2>
-              <span id="inspectorItemBadge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/30 shrink-0">FILE</span>
+              <span id="inspectorItemBadge" class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/30 shrink-0">FILE</span>
             </div>
             <p id="inspectorItemPath" class="font-mono text-[11px] text-[#9e988f] mt-1 break-all select-text"></p>
           </div>
@@ -2365,12 +2380,12 @@
   </div>
 
   <!-- LIGHTBOX XEM MEDIA (SOLAR STUDIO PRO POLISHED) -->
-  <div id="lightbox" class="fixed inset-0 bg-black/95 z-[200] hidden flex flex-col">
+  <div id="lightbox" role="dialog" aria-modal="true" aria-label="Trình xem đa phương tiện" class="fixed inset-0 bg-black/95 z-[200] hidden flex flex-col">
     <div id="slideshowBar" class="h-1 bg-[#c25e1a] transition-all duration-300 w-0"></div>
     <div
       class="flex items-center justify-between py-2.5 pr-4 pl-4 sm:pl-8 bg-[#111114]/95 border-b border-white/10 shrink-0 gap-2 flex-wrap">
       <div class="flex items-center gap-3 min-w-0 pr-2">
-        <button onclick="closeLightbox()"
+        <button onclick="closeLightbox()" aria-label="Đóng trình xem"
           class="bg-[#18181c] hover:bg-rose-600 active:scale-95 text-[#f5ede0] hover:text-white px-3.5 py-2 rounded-xl flex items-center gap-1.5 font-semibold text-xs border border-white/10 shadow-lg shrink-0 transition">
           <i data-lucide="x" class="w-4 h-4"></i>
           <span data-i18n="close">Đóng</span>
@@ -2388,17 +2403,17 @@
       <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
         <div id="imgZoomTools"
           class="hidden flex items-center gap-1 bg-[#18181c] border border-white/10 rounded-xl p-1 text-[#f5ede0]">
-          <button onclick="adjustLbZoom(-0.25)" class="p-1.5 hover:bg-[#242220] rounded-lg transition"><i
+          <button onclick="adjustLbZoom(-0.25)" class="p-1.5 hover:bg-[#242220] rounded-lg transition" aria-label="Thu nhỏ ảnh"><i
               data-lucide="zoom-out" class="w-3.5 h-3.5 text-[#d4a359]"></i></button>
           <span id="lbZoomText" class="text-[11px] px-1 font-mono text-[#d4a359]">100%</span>
-          <button onclick="adjustLbZoom(0.25)" class="p-1.5 hover:bg-[#242220] rounded-lg transition"><i
+          <button onclick="adjustLbZoom(0.25)" class="p-1.5 hover:bg-[#242220] rounded-lg transition" aria-label="Phóng to ảnh"><i
               data-lucide="zoom-in" class="w-3.5 h-3.5 text-[#d4a359]"></i></button>
-          <button onclick="rotateLbImage()" class="p-1.5 hover:bg-[#242220] rounded-lg transition"><i
+          <button onclick="rotateLbImage()" class="p-1.5 hover:bg-[#242220] rounded-lg transition" aria-label="Xoay ảnh 90 độ"><i
               data-lucide="rotate-cw" class="w-3.5 h-3.5 text-[#d4a359]"></i></button>
           <button onclick="resetLbTransform()"
-            class="px-1.5 py-0.5 hover:bg-[#242220] rounded-lg text-[10px] font-bold text-[#e2ded6] transition">1:1</button>
+            class="px-1.5 py-0.5 hover:bg-[#242220] rounded-lg text-[11px] font-bold text-[#e2ded6] transition">1:1</button>
           <button id="lbHdImageBtn" onclick="upgradeLbImageToFullHd()"
-            class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/40 hover:bg-[#c25e1a] hover:text-white transition"
+            class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/40 hover:bg-[#c25e1a] hover:text-white transition"
             title="Chuyển từ ảnh nén 4G WebP sang ảnh gốc độ phân giải tối đa">
             <i data-lucide="zap" class="w-3.5 h-3.5 mr-1 inline-flex"></i> 4G WebP
           </button>
@@ -2455,14 +2470,14 @@
 
 
   <!-- MODAL TẠO LINK CHIA SẺ -->
-  <div id="shareModal" class="fixed inset-0 bg-black/80 z-[110] hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeShareModal()">
+  <div id="shareModal" role="dialog" aria-modal="true" aria-label="Tạo liên kết chia sẻ" class="fixed inset-0 bg-black/80 z-[110] hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeShareModal()">
     <div
       class="bg-[#111114] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[92vh] overflow-y-auto custom-scroll" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-3">
         <h3 class="font-bold text-base flex items-center gap-2">
           <i data-lucide="shield-check" class="w-5 h-5 text-[#d4a359]"></i> <span data-i18n="share_create_title">Tạo Liên Kết Chia Sẻ</span>
         </h3>
-        <button onclick="closeShareModal()" class="p-1 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition"><i data-lucide="x"
+        <button onclick="closeShareModal()" aria-label="Đóng" class="p-1 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition"><i data-lucide="x"
             class="w-4 h-4"></i></button>
       </div>
       <p id="shareTargetName" class="text-xs text-[#d4a359] truncate mb-4 font-mono"></p>
@@ -2514,7 +2529,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5">
               <span class="text-[#9e988f]" data-i18n="share_domain_label">Tên miền Share Ẩn danh:</span>
-              <span id="dualDomainBadge" class="hidden text-[10px] bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/35 px-1.5 py-0.2 rounded font-bold">Đã tách biệt Admin</span>
+              <span id="dualDomainBadge" class="hidden text-[11px] bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/35 px-1.5 py-0.2 rounded font-bold">Đã tách biệt Admin</span>
             </div>
             <code id="publicDomainLabel" class="text-[#d4a359] font-semibold truncate block mt-0.5">...</code>
           </div>
@@ -2564,7 +2579,7 @@
   </div>
 
   <!-- MODAL QUẢN LÝ LINK ĐANG CHIA SẺ -->
-  <div id="sharesManagerModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeSharesManagerModal()">
+  <div id="sharesManagerModal" role="dialog" aria-modal="true" aria-label="Danh sách liên kết đang chia sẻ" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeSharesManagerModal()">
     <div
       class="bg-[#111114] border border-white/10 rounded-2xl p-6 w-full max-w-2xl shadow-2xl flex flex-col max-h-[85vh]" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-4 gap-2">
@@ -2576,7 +2591,7 @@
             class="px-2.5 py-1.5 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-xs text-[#d4a359] hover:text-white font-semibold flex items-center gap-1 transition">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> <span data-i18n="refresh">Làm mới</span>
           </button>
-          <button onclick="closeSharesManagerModal()" class="p-1.5 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition"><i data-lucide="x"
+          <button onclick="closeSharesManagerModal()" aria-label="Đóng" class="p-1.5 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition"><i data-lucide="x"
               class="w-4 h-4"></i></button>
         </div>
       </div>
@@ -2599,7 +2614,7 @@
   </div>
 
   <!-- MODAL CHỌN LOẠI TẢI LÊN (HỢP NHẤT TỆP TIN & THƯ MỤC) -->
-  <div id="uploadChoiceModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeUploadChoiceModal()">
+  <div id="uploadChoiceModal" role="dialog" aria-modal="true" aria-label="Tải lên tệp tin hoặc thư mục" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeUploadChoiceModal()">
     <div class="bg-[#111114] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
         <h3 class="font-bold text-base flex items-center gap-2">
@@ -2610,7 +2625,7 @@
           </svg>
           <span data-i18n="upload_modal_title">Tải lên EclipseDrive</span>
         </h3>
-        <button type="button" onclick="closeUploadChoiceModal()" class="p-1 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition">
+        <button type="button" onclick="closeUploadChoiceModal()" aria-label="Đóng" class="p-1 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -2683,14 +2698,14 @@
   </div>
 
   <!-- MODAL DI CHUYỂN TỚI THƯ MỤC -->
-  <div id="moveModal" class="fixed inset-0 bg-black/80 z-[110] hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeMoveModal()">
+  <div id="moveModal" role="dialog" aria-modal="true" aria-label="Di chuyển tới thư mục" class="fixed inset-0 bg-black/80 z-[110] hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeMoveModal()">
     <div
       class="bg-[#111114] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl flex flex-col max-h-[82vh]" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-2">
         <h3 class="font-bold text-base flex items-center gap-2">
           <i data-lucide="folder-input" class="w-5 h-5 text-[#d4a359]"></i> <span data-i18n="move_title">Di chuyển tới thư mục</span>
         </h3>
-        <button onclick="closeMoveModal()" class="p-1 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition"><i data-lucide="x"
+        <button onclick="closeMoveModal()" aria-label="Đóng" class="p-1 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition"><i data-lucide="x"
             class="w-4 h-4"></i></button>
       </div>
       <p id="moveModalSubtitle" class="text-xs text-[#9e988f] mb-3 truncate"></p>
@@ -2714,7 +2729,7 @@
   </div>
 
   <!-- MODAL CÀI ĐẶT WEB (COMPACT SOLAR STUDIO SETTINGS: GIAO DIỆN, BẢO MẬT, THIẾT BỊ & PRO) -->
-  <div id="firewallModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-3" onclick="if(event.target===this) closeSettingsModal()">
+  <div id="firewallModal" role="dialog" aria-modal="true" aria-label="Cài đặt hệ thống và giao diện" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-3" onclick="if(event.target===this) closeSettingsModal()">
     <div class="bg-[#111114] border border-[#d4a359]/30 rounded-2xl p-4 w-full max-w-xl shadow-2xl max-h-[85vh] flex flex-col justify-between overflow-hidden" onclick="event.stopPropagation()">
       <!-- HEADER CỐ ĐỊNH CỦA CÀI ĐẶT WEB -->
       <div class="shrink-0">
@@ -2724,14 +2739,11 @@
               <i data-lucide="settings" class="w-4 h-4"></i>
             </div>
             <div class="min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <h3 class="font-bold text-sm text-[#f5ede0] truncate" data-i18n="settings_modal_title">Cài đặt Hệ thống & Giao diện</h3>
-                <span id="ccSurfaceModeBadge" class="font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/30"><i data-lucide="sparkles" class="w-3 h-3 mr-1 inline-flex"></i> GLASS</span>
-              </div>
-              <p class="text-[10px] text-[#9e988f] truncate">Đồng bộ hai chiều với Trung tâm Điều khiển Desktop (<code class="font-mono text-[#d4a359]">.env</code>)</p>
+              <h3 class="font-bold text-sm text-[#f5ede0] truncate" data-i18n="settings_modal_title">Cài đặt Hệ thống & Giao diện</h3>
+              <p class="text-xs text-[#9e988f] truncate">Đồng bộ hai chiều với Trung tâm Điều khiển Desktop (<code class="font-mono text-[#d4a359]">.env</code>)</p>
             </div>
           </div>
-          <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg bg-[#18181c] hover:bg-rose-600 border border-white/10 text-[#9e988f] hover:text-white transition shrink-0" title="Đóng (Esc)">
+          <button onclick="closeSettingsModal()" aria-label="Đóng cài đặt" class="p-1.5 rounded-lg bg-[#18181c] hover:bg-rose-600 border border-white/10 text-[#9e988f] hover:text-white transition shrink-0" title="Đóng (Esc)">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
@@ -2767,7 +2779,7 @@
               <p class="font-bold text-xs text-[#f5ede0] flex items-center gap-1">
                 <i data-lucide="globe" class="w-3.5 h-3.5 shrink-0"></i> <span data-i18n="settings_lang_title" class="truncate">Ngôn ngữ</span>
               </p>
-              <p class="text-[#9e988f] text-[10px] truncate" data-i18n="settings_lang_desc">Đồng bộ Web & Desktop</p>
+              <p class="text-[#9e988f] text-xs truncate" data-i18n="settings_lang_desc">Đồng bộ Web & Desktop</p>
             </div>
             <div id="langSelectorBox" class="shrink-0"></div>
           </div>
@@ -2778,14 +2790,14 @@
               <p class="font-bold text-xs text-[#f5ede0] flex items-center gap-1.5">
                 <i data-lucide="folder" class="w-3.5 h-3.5 shrink-0"></i> <span data-i18n="settings_host_dir_title">Thư mục đang Host (Ổ đĩa gốc)</span>
               </p>
-              <span class="font-mono tabular-nums text-[10px] px-1.5 py-0.5 rounded bg-[#18181c] text-[#d4a359] border border-white/10">HOT-SWITCH</span>
+              <span class="font-mono tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-[#18181c] text-[#d4a359] border border-white/10">HOT-SWITCH</span>
             </div>
             <div class="flex gap-2">
               <input id="settingsHostDirInput" type="text" data-i18n-placeholder="settings_host_dir_placeholder" placeholder="VD: D:\Media hoặc /Volumes/Media..."
                 onkeydown="if(event.key==='Enter') saveHostDirectoryFromWeb()"
                 class="flex-1 bg-[#18181c] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#d4a359] focus:outline-none focus:border-[#d4a359]" />
               <button type="button" onclick="saveHostDirectoryFromWeb()" id="settingsHostDirBtn"
-                class="px-3 py-1.5 rounded-lg bg-[#c25e1a] hover:bg-[#d46d27] text-white font-bold text-xs shrink-0 transition active:scale-95 shadow flex items-center gap-1">
+                class="px-3 py-1.5 rounded-lg bg-[#b04c10] hover:bg-[#963d0b] text-white font-bold text-xs shrink-0 transition active:scale-95 shadow flex items-center gap-1">
                 <i data-lucide="check" class="w-3.5 h-3.5"></i>
                 <span data-i18n="settings_host_dir_apply">Áp dụng</span>
               </button>
@@ -2796,10 +2808,10 @@
           <!-- 1C. Chế độ Giao diện (Chỉ 2 chế độ Sáng & Tối) -->
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
-              <h4 class="text-[11px] font-bold font-mono uppercase tracking-wider text-[#d4a359]" data-i18n="theme_select_title">
+              <h4 class="text-xs font-bold font-mono uppercase tracking-wider text-[#d4a359]" data-i18n="theme_select_title">
                 Chế Độ Giao Diện (Theme Mode)
               </h4>
-              <span class="text-[10px] font-mono text-[#9e988f]">2 CHẾ ĐỘ</span>
+              <span class="text-[11px] font-mono text-[#9e988f]">2 CHẾ ĐỘ</span>
             </div>
             <div id="proThemesGrid" class="grid grid-cols-2 gap-2.5"></div>
           </div>
@@ -2814,12 +2826,12 @@
                 <p class="font-bold text-xs text-[#f5ede0] flex items-center gap-1.5 flex-wrap">
                   <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
                   <span data-i18n="firewall_2fa_title">Xác thực 2 lớp (Google Authenticator)</span>
-                  <span id="totpStatusBadge" class="font-mono text-[10px] px-2 py-0.5 rounded-full font-bold bg-[#18181c] text-[#9e988f] border border-white/10">...</span>
+                  <span id="totpStatusBadge" class="font-mono text-[11px] px-2 py-0.5 rounded-full font-bold bg-[#18181c] text-[#9e988f] border border-white/10">...</span>
                 </p>
-                <p class="text-[#9e988f] mt-0.5 text-[11px]" data-i18n="firewall_2fa_desc">Bảo vệ Admin bằng mã OTP 6 số đổi mới mỗi 30 giây.</p>
+                <p class="text-[#9e988f] mt-0.5 text-xs" data-i18n="firewall_2fa_desc">Bảo vệ Admin bằng mã OTP 6 số đổi mới mỗi 30 giây.</p>
               </div>
               <button id="totpSetupBtn" onclick="openTotpSetup()" data-i18n="firewall_2fa_setup"
-                class="px-3 py-1.5 rounded-lg bg-[#c25e1a] hover:bg-[#d46d27] text-white font-bold shrink-0 shadow transition">
+                class="px-3 py-1.5 rounded-lg bg-[#b04c10] hover:bg-[#963d0b] text-white font-bold shrink-0 shadow transition">
                 Bật 2FA
               </button>
               <button id="totpDisableBtn" onclick="disableTotp2FA()" data-i18n="firewall_2fa_disable"
@@ -2832,13 +2844,13 @@
               <div class="flex flex-col sm:flex-row items-center gap-3">
                 <img id="totpQrImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="TOTP QR" class="w-20 h-20 rounded-xl bg-white p-1 shrink-0" />
                 <div class="flex-1 space-y-1.5 w-full">
-                  <p class="text-[#f5ede0] text-[11px]"><span data-i18n="firewall_2fa_step1">1. Quét QR (Khóa:</span> <code id="totpSecretText" class="text-[#d4a359] font-mono font-bold"></code>)</p>
-                  <p class="text-[#9e988f] text-[11px]" data-i18n="firewall_2fa_step2">2. Nhập mã OTP 6 số để kích hoạt:</p>
+                  <p class="text-[#f5ede0] text-xs"><span data-i18n="firewall_2fa_step1">1. Quét QR (Khóa:</span> <code id="totpSecretText" class="text-[#d4a359] font-mono font-bold"></code>)</p>
+                  <p class="text-[#9e988f] text-xs" data-i18n="firewall_2fa_step2">2. Nhập mã OTP 6 số để kích hoạt:</p>
                   <div class="flex gap-2">
                     <input id="totpVerifyInput" type="text" inputmode="numeric" maxlength="6" placeholder="000000"
                       class="flex-1 bg-[#09090b] border border-white/10 rounded-lg px-2.5 py-1 font-mono tabular-nums text-xs text-[#d4a359] focus:outline-none focus:border-[#d4a359]" />
                     <button onclick="confirmEnableTotp()" data-i18n="firewall_2fa_activate"
-                      class="px-3 py-1 rounded-lg bg-[#c25e1a] hover:bg-[#d46d27] text-white font-bold transition">
+                      class="px-3 py-1 rounded-lg bg-[#b04c10] hover:bg-[#963d0b] text-white font-bold transition">
                       Kích hoạt
                     </button>
                   </div>
@@ -2854,7 +2866,7 @@
                 <i data-lucide="globe" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
                 <span data-i18n="firewall_geo_title">Tường lửa Địa lý: Chặn IP nước ngoài</span>
               </p>
-              <p class="text-[11px] text-[#9e988f] mt-0.5">Chỉ cho phép IP tại Việt Nam và mạng nội bộ LAN truy cập.</p>
+              <p class="text-xs text-[#9e988f] mt-0.5">Chỉ cho phép IP tại Việt Nam và mạng nội bộ LAN truy cập.</p>
             </div>
             <label class="studio-switch" title="Bật / Tắt Chặn IP nước ngoài">
               <input id="geoBlockToggle" type="checkbox" onchange="toggleGeoFirewall(this.checked)" />
@@ -2869,7 +2881,7 @@
                 <i data-lucide="lock" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
                 <span data-i18n="firewall_banned_title">Danh sách IP đang bị khóa tạm thời</span>
               </p>
-              <span class="font-mono text-[10px] text-[#d4a359] px-1.5 py-0.5 rounded bg-[#18181c] border border-white/10">AUTO-GUARD</span>
+              <span class="font-mono text-[11px] text-[#d4a359] px-1.5 py-0.5 rounded bg-[#18181c] border border-white/10">AUTO-GUARD</span>
             </div>
             <div id="bannedIpList" class="space-y-1.5 max-h-32 overflow-y-auto custom-scroll"></div>
           </div>
@@ -2903,11 +2915,11 @@
               <p class="font-bold text-xs text-[#d4a359] flex items-center gap-1.5">
                 <i data-lucide="smartphone" class="w-3.5 h-3.5 shrink-0"></i> <span data-i18n="pwa_title">Cài đặt thành App Độc lập (PWA)</span>
               </p>
-              <p id="pwaStatusText" class="text-[#9e988f] mt-0.5 text-[11px]" data-i18n="pwa_desc">
+              <p id="pwaStatusText" class="text-[#9e988f] mt-0.5 text-xs" data-i18n="pwa_desc">
                 Mở toàn màn hình trên iPhone / iPad / Android / PC.
               </p>
             </div>
-            <button id="pwaInstallBtn" onclick="triggerPwaInstall()" class="px-3 py-1.5 rounded-lg bg-[#c25e1a] hover:bg-[#d46d27] text-white font-bold shrink-0 shadow transition">
+            <button id="pwaInstallBtn" onclick="triggerPwaInstall()" class="px-3 py-1.5 rounded-lg bg-[#b04c10] hover:bg-[#963d0b] text-white font-bold shrink-0 shadow transition">
               <span data-i18n="pwa_btn">Cài App</span>
             </button>
           </div>
@@ -2919,7 +2931,7 @@
                 <i data-lucide="smartphone" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
                 <span data-i18n="firewall_remote_title">Quản lý Thiết bị Đã Ghép Nối & Tên miền Đôi</span>
               </p>
-              <p class="text-[#9e988f] mt-0.5 text-[11px]" data-i18n="devices_mgr_desc">
+              <p class="text-[#9e988f] mt-0.5 text-xs" data-i18n="devices_mgr_desc">
                 Ủy quyền truy cập riêng cho từng Điện thoại/iPad/Laptop, thu hồi bất kỳ lúc nào.
               </p>
             </div>
@@ -2974,12 +2986,12 @@
                 <img id="trustDeviceQrImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="QR Trust Device" class="w-20 h-20 rounded-xl bg-white p-1 shrink-0" />
                 <div class="flex-1 min-w-0 space-y-1.5 w-full">
                   <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <p class="text-[11px] text-[#f5ede0] font-medium" data-i18n="devices_qr_hint">Quét QR hoặc sao chép link:</p>
+                    <p class="text-xs text-[#f5ede0] font-medium" data-i18n="devices_qr_hint">Quét QR hoặc sao chép link:</p>
                     <div class="flex items-center gap-1 bg-[#09090b] p-0.5 rounded-lg border border-white/10 shrink-0">
                       <button type="button" id="pairProtoPublicBtn" onclick="setPairingProtocol('public')"
-                        class="px-2 py-0.5 rounded-md bg-[#c25e1a] text-white font-bold text-[10px] transition inline-flex items-center gap-1"><i data-lucide="globe" class="w-3 h-3"></i> Internet</button>
+                        class="px-2 py-0.5 rounded-md bg-[#b04c10] text-white font-bold text-[11px] transition inline-flex items-center gap-1"><i data-lucide="globe" class="w-3 h-3"></i> Internet</button>
                       <button type="button" id="pairProtoLanBtn" onclick="setPairingProtocol('lan')"
-                        class="px-2 py-0.5 rounded-md text-[#9e988f] hover:text-white font-bold text-[10px] transition inline-flex items-center gap-1"><i data-lucide="home" class="w-3 h-3"></i> LAN</button>
+                        class="px-2 py-0.5 rounded-md text-[#9e988f] hover:text-white font-bold text-[11px] transition inline-flex items-center gap-1"><i data-lucide="home" class="w-3 h-3"></i> LAN</button>
                     </div>
                   </div>
                   <div class="flex gap-1.5">
@@ -3012,24 +3024,24 @@
                 <div>
                   <h4 class="font-bold text-xs text-[#f5ede0] flex items-center gap-2">
                     <span>Eclipse Pro Lifetime</span>
-                    <span class="font-mono text-[10px] bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/40 px-2 py-0.5 rounded-full font-bold" data-i18n="license_lifetime_badge">VĨNH VIỄN</span>
+                    <span class="font-mono text-[11px] bg-[#c25e1a]/20 text-[#d4a359] border border-[#d4a359]/40 px-2 py-0.5 rounded-full font-bold" data-i18n="license_lifetime_badge">VĨNH VIỄN</span>
                   </h4>
-                  <p class="text-[11px] text-[#9e988f]" data-i18n="license_active_desc">Bản quyền trọn đời đã kích hoạt trên máy chủ này</p>
+                  <p class="text-xs text-[#9e988f]" data-i18n="license_active_desc">Bản quyền trọn đời đã kích hoạt trên máy chủ này</p>
                 </div>
               </div>
             </div>
             <div class="bg-[#18181c] border border-white/10 rounded-xl p-2.5 space-y-1.5 mb-2.5">
-              <p class="text-[11px] font-bold text-[#d4a359] flex items-center gap-1.5">
+              <p class="text-xs font-bold text-[#d4a359] flex items-center gap-1.5">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
                 <span data-i18n="license_perks_title">Đặc quyền Pro Lifetime đang hoạt động:</span>
               </p>
-              <ul class="space-y-1 text-[#f5ede0] text-[11px]">
+              <ul class="space-y-1 text-[#f5ede0] text-xs">
                 <li class="flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span data-i18n="license_perk_radar"><b>Radar Soi Khách:</b> Theo dõi IP, vị trí & thiết bị người xem link</span></li>
                 <li class="flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span data-i18n="license_perk_dual"><b>Tách biệt Tên miền Đôi:</b> Đường hầm Cloudflare ẩn danh bảo vệ link Admin</span></li>
                 <li class="flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i> <span data-i18n="license_perk_devices"><b>Ủy quyền Thiết bị Không Giới Hạn:</b> Ghép nối mọi điện thoại/iPad từ xa</span></li>
               </ul>
             </div>
-            <div class="flex items-center justify-between text-[11px] text-[#9e988f] bg-[#18181c] p-2 rounded-xl border border-white/10">
+            <div class="flex items-center justify-between text-xs text-[#9e988f] bg-[#18181c] p-2 rounded-xl border border-white/10">
               <span data-i18n="license_status_lbl">Trạng thái giấy phép:</span>
               <code id="licenseMaskedKeyDisplay" class="font-mono tabular-nums text-[#d4a359] font-semibold">...</code>
             </div>
@@ -3043,7 +3055,7 @@
               </div>
               <div>
                 <h4 class="font-bold text-xs text-[#f5ede0]" data-i18n="license_free_title">Bản Miễn Phí (Standard Edition)</h4>
-                <p class="text-[11px] text-[#9e988f]" data-i18n="license_free_desc">Nâng cấp Pro Lifetime để mở khóa trọn bộ tính năng radar & quản trị</p>
+                <p class="text-xs text-[#9e988f]" data-i18n="license_free_desc">Nâng cấp Pro Lifetime để mở khóa trọn bộ tính năng radar & quản trị</p>
               </div>
             </div>
 
@@ -3054,7 +3066,7 @@
                   <i data-lucide="laptop" class="w-3.5 h-3.5 shrink-0 text-[#d4a359]"></i>
                   <span data-i18n="license_step1_title">Bước 1: Mã máy tính (Hardware ID)</span>
                 </p>
-                <span class="font-mono text-[10px] text-[#9e988f]" data-i18n="license_hwid_note">Cố định</span>
+                <span class="font-mono text-[11px] text-[#9e988f]" data-i18n="license_hwid_note">Cố định</span>
               </div>
               <div class="flex items-center gap-2">
                 <div id="licenseHwidDisplay" class="flex-1 bg-[#09090b] border border-white/10 rounded-lg px-2.5 py-1.5 font-mono tabular-nums font-bold text-[#d4a359] text-xs tracking-wider select-all">
@@ -3088,7 +3100,7 @@
 
       <!-- FOOTER CỐ ĐỊNH CỦA CÀI ĐẶT WEB -->
       <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-white/10 shrink-0">
-        <span class="text-[10px] font-mono tabular-nums text-[#9e988f] truncate">EclipseDrive Studio • Cài đặt Web</span>
+        <span class="text-xs font-mono tabular-nums text-[#9e988f] truncate">EclipseDrive Studio • Cài đặt Web</span>
         <button onclick="closeSettingsModal()" data-i18n="close"
           class="px-4 py-1.5 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#f5ede0] text-xs font-semibold transition">Đóng</button>
       </div>
@@ -3096,7 +3108,7 @@
   </div>
 
   <!-- MODAL GẮN TAG -->
-  <div id="tagModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeTagModal()">
+  <div id="tagModal" role="dialog" aria-modal="true" aria-label="Gắn nhãn Tag" class="fixed inset-0 bg-black/75 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeTagModal()">
     <div class="bg-[#111114] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-1">
         <h3 class="font-bold text-lg text-[#f5ede0]" data-i18n="tag_modal_title">Gắn Tag</h3>
@@ -3130,7 +3142,7 @@
   </div>
 
   <!-- MODAL SỬA TAG (ĐỔI TÊN & THAY MÀU) -->
-  <div id="editTagModal" style="position: fixed !important; inset: 0 !important; z-index: 260 !important;" class="fixed inset-0 bg-black/80 hidden flex items-center justify-center p-4 select-none" onclick="if(event.target===this) closeEditTagModal()">
+  <div id="editTagModal" role="dialog" aria-modal="true" aria-label="Chỉnh sửa nhãn Tag" style="position: fixed !important; inset: 0 !important; z-index: 260 !important;" class="fixed inset-0 bg-black/80 hidden flex items-center justify-center p-4 select-none" onclick="if(event.target===this) closeEditTagModal()">
     <div class="bg-[#111114] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl space-y-4" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between">
         <h3 class="font-bold text-base text-[#f5ede0] flex items-center gap-2">
@@ -3178,7 +3190,7 @@
   </div>
 
   <!-- MODAL GẮN TAG SIÊU TỐC: DẠNG LƯỚT DỌC REELS / TIKTOK IMMERSIVE + EXPANDABLE BOTTOM TAG SHEET -->
-  <div id="swipeTagModal" style="padding-top: max(env(safe-area-inset-top), 0px); padding-bottom: max(env(safe-area-inset-bottom), 0px);"
+  <div id="swipeTagModal" role="dialog" aria-modal="true" aria-label="Swipe Tag Studio" style="padding-top: max(env(safe-area-inset-top), 0px); padding-bottom: max(env(safe-area-inset-bottom), 0px);"
     class="fixed inset-0 bg-black/95 z-[150] hidden flex flex-col items-center justify-center p-0 sm:p-3 select-none"
     onclick="if(event.target===this) closeSwipeTagStudio()">
 
@@ -3197,9 +3209,9 @@
           </button>
 
           <!-- CHỌN PHẠM VI: THƯ MỤC NÀY vs TOÀN BỘ Ổ / FOLDER TỔNG -->
-          <div class="flex items-center p-0.5 rounded-xl bg-[#09090b] border border-white/10 text-[10px] sm:text-[11px] font-semibold text-[#9e988f]">
+          <div class="flex items-center p-1 rounded-xl bg-[#09090b] border border-white/10 text-[11px] sm:text-xs font-semibold text-[#9e988f]">
             <button type="button" id="swipeScopeCurrentBtn" onclick="setSwipeDeckScope('current')"
-              class="px-2 py-1 rounded-lg transition whitespace-nowrap bg-[#c25e1a] text-white font-bold">Thư mục</button>
+              class="px-2 py-1 rounded-lg transition whitespace-nowrap bg-[#b04c10] text-white font-bold">Thư mục</button>
             <button type="button" id="swipeScopeAllBtn" onclick="setSwipeDeckScope('all')"
               class="px-2 py-1 rounded-lg text-[#9e988f] hover:text-white transition whitespace-nowrap">Toàn ổ</button>
           </div>
@@ -3207,9 +3219,9 @@
 
         <!-- BỘ LỌC TỆP + TIẾN ĐỘ + CHẾ ĐỘ TAY + HOÀN TÁC -->
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 overflow-x-auto no-scrollbar">
-          <div class="flex items-center p-0.5 rounded-xl bg-[#09090b] border border-white/10 text-[10px] sm:text-[11px] shrink-0">
+          <div class="flex items-center p-1 rounded-xl bg-[#09090b] border border-white/10 text-[11px] sm:text-xs shrink-0">
             <button type="button" id="swipeFilterUntaggedBtn" onclick="setSwipeDeckFilter('untagged')"
-              class="px-2 py-0.5 sm:py-1 rounded-lg bg-[#c25e1a] text-white font-bold transition whitespace-nowrap">Chưa Tag</button>
+              class="px-2 py-0.5 sm:py-1 rounded-lg bg-[#b04c10] text-white font-bold transition whitespace-nowrap">Chưa Tag</button>
             <button type="button" id="swipeFilterAllBtn" onclick="setSwipeDeckFilter('all')"
               class="px-2 py-0.5 sm:py-1 rounded-lg text-[#9e988f] hover:text-white transition whitespace-nowrap">Tất cả</button>
             <button type="button" id="swipeFilterSelectedBtn" onclick="setSwipeDeckFilter('selected')"
@@ -3223,13 +3235,13 @@
             class="h-8 px-2 rounded-xl bg-[#18181c] hover:bg-[#242220] active:scale-95 text-[#d4a359] border border-[#d4a359]/30 text-xs font-bold transition flex items-center justify-center gap-1 shrink-0"
             title="Chuyển chế độ công thái học: 1 Tay Trái (Left-Hand) / Tay Phải (Right-Hand)">
             <span id="swipeHandModeIcon" class="inline-flex items-center"><i data-lucide="hand" class="w-4 h-4"></i></span>
-            <span id="swipeHandModeLabel" class="text-[10px] font-semibold hidden xs:inline">Tay Trái</span>
+            <span id="swipeHandModeLabel" class="text-[11px] font-semibold hidden xs:inline">Tay Trái</span>
           </button>
 
           <button type="button" onclick="undoLastSwipeAction()" id="swipeUndoBtn" disabled
             class="h-8 px-2 rounded-xl bg-[#18181c] hover:bg-[#242220] disabled:opacity-30 text-[#d4a359] border border-white/10 text-xs font-bold transition flex items-center justify-center gap-1 shrink-0"
             title="Hoàn tác (Phím Z)">
-            <span>↩</span> <span class="hidden md:inline">Hoàn tác</span>
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i> <span class="hidden md:inline">Hoàn tác</span>
           </button>
         </div>
       </div>
@@ -3248,9 +3260,9 @@
           <div id="swipeCardInfoHeader" class="px-1 min-w-0 shrink-0">
             <div class="flex items-center gap-2 min-w-0">
               <p id="swipeCardTitle" class="font-bold text-xs sm:text-sm text-[#f5ede0] truncate min-w-0"></p>
-              <span id="swipeCardPathHint" class="font-mono text-[10px] text-[#d4a359]/90 truncate max-w-[40%] sm:max-w-[240px] shrink-0 hidden"></span>
+              <span id="swipeCardPathHint" class="font-mono text-[11px] text-[#d4a359]/90 truncate max-w-[40%] sm:max-w-[240px] shrink-0 hidden"></span>
             </div>
-            <div class="flex items-center gap-2 text-[10px] sm:text-[11px] text-[#9e988f] mt-0.5 min-w-0">
+            <div class="flex items-center gap-2 text-[11px] text-[#9e988f] mt-0.5 min-w-0">
               <span id="swipeCardMeta" class="font-mono shrink-0"></span>
               <span class="text-[#9e988f]/60 shrink-0" aria-hidden="true">•</span>
               <div id="swipeCurrentItemTagBar" class="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0"></div>
@@ -3274,20 +3286,20 @@
             <!-- 1. NÚT THOÁT GÓC DƯỚI BÊN TRÁI (KHÔNG CẦN RƯỚN LÊN ĐỈNH) -->
             <button type="button" onclick="closeSwipeTagStudio()" id="swipeErgoExitBtn"
               class="h-11 w-11 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 active:bg-rose-600 active:text-white text-rose-300 border border-rose-500/35 transition flex items-center justify-center shrink-0 active:scale-90 shadow-sm"
-              title="Thoát Studio (Chạm bằng ngón cái)">
+              title="Thoát Studio (Chạm bằng ngón cái)" aria-label="Thoát Swipe Tag Studio">
               <i data-lucide="x" class="w-5 h-5"></i>
             </button>
 
             <!-- 2. NÚT HOÀN TÁC GÓC DƯỚI BÊN TRÁI (SÁT NGÓN CÁI TAY TRÁI) -->
             <button type="button" onclick="undoLastSwipeAction()" id="swipeErgoUndoBtn" disabled
               class="h-11 w-11 rounded-2xl bg-[#18181c] hover:bg-[#242220] disabled:opacity-30 text-[#d4a359] border border-white/10 text-base font-bold transition flex items-center justify-center shrink-0 active:scale-90 shadow-sm"
-              title="Hoàn tác (Phím Z)">
-              ↩
+              title="Hoàn tác (Phím Z)" aria-label="Hoàn tác thao tác vừa rồi">
+              <i data-lucide="undo-2" class="w-4 h-4"></i>
             </button>
 
             <!-- 3. NÚT TIẾP / NEXT / SKIP (PRIMARY ACTION: SWEET SPOT CỦA NGÓN CÁI TAY TRÁI) -->
             <button type="button" onclick="navigateSwipeDeck(1)" id="swipeNextCardBtn"
-              class="h-11 px-4 sm:px-6 flex-1 min-w-[85px] max-w-[170px] rounded-2xl bg-gradient-to-r from-[#c25e1a] to-[#d46d27] hover:from-[#d46d27] hover:to-[#e67e38] active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-white text-xs sm:text-sm font-black shadow-lg shadow-orange-950/40 border border-amber-500/30 transition flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+              class="h-11 px-4 sm:px-6 flex-1 min-w-[85px] max-w-[170px] rounded-2xl bg-[#b04c10] hover:bg-[#963d0b] active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-white text-xs sm:text-sm font-black shadow-lg border border-[#d4a359]/35 transition flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
               title="Tệp tiếp theo (↓ / Vuốt trái / Space)">
               <span class="tracking-wide">Tiếp</span>
               <i data-lucide="arrow-right" class="w-3.5 h-3.5 inline-flex" aria-hidden="true"></i>
@@ -3299,25 +3311,25 @@
               title="Mở rộng tất cả Tag & Thêm mới (Phím T)">
               <i data-lucide="tag" class="w-3.5 h-3.5"></i>
               <span class="hidden xs:inline" data-i18n="swipe_tag_sheet_open">Tag</span>
-              <span id="swipeTagCountBadge" class="px-1.5 py-0.2 rounded-full bg-[#09090b] text-[#d4a359] border border-[#d4a359]/30 font-mono text-[10px] font-bold">0</span>
+              <span id="swipeTagCountBadge" class="px-1.5 py-0.2 rounded-full bg-[#09090b] text-[#d4a359] border border-[#d4a359]/30 font-mono text-[11px] font-bold">0</span>
             </button>
 
             <!-- 5. NÚT TRƯỚC / PREV -->
             <button type="button" onclick="navigateSwipeDeck(-1)" id="swipePrevCardBtn"
               class="h-11 px-3 rounded-2xl bg-[#18181c] hover:bg-[#242220] active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-[#9e988f] hover:text-[#e2ded6] text-xs font-bold border border-white/10 transition flex items-center justify-center gap-1 shrink-0"
-              title="Tệp trước (↑ / Vuốt phải)">
-              <span aria-hidden="true">⬅</span>
+              title="Tệp trước (↑ / Vuốt phải)" aria-label="Tệp trước">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
             </button>
 
             <!-- 6. NÚT MENU TÁC VỤ KHÁC (MORE ACTIONS POPUP) -->
             <button type="button" onclick="openSwipeCardActionMenu(event)" id="swipeErgoMoreBtn"
               class="h-11 w-10 rounded-2xl bg-[#18181c] hover:bg-[#242220] active:scale-95 text-[#9e988f] hover:text-white border border-white/10 flex items-center justify-center text-sm font-bold shrink-0 transition"
-              title="Thao tác khác (Chia sẻ, Xóa, Đổi tên, Chuyển...)">
-              ⋯
+              title="Thao tác khác (Chia sẻ, Xóa, Đổi tên, Chuyển...)" aria-label="Thao tác khác">
+              <i data-lucide="more-horizontal" class="w-4 h-4"></i>
             </button>
           </div>
 
-          <!-- THANH TÁC VỤ 8 NÚT TOÀN NĂNG (QUICK ACTIONS STRIP: SOLAR OBSIDIAN) -->
+          <!-- THANH TÁC VỤ NHANH (QUICK ACTIONS STRIP: SOLAR OBSIDIAN) -->
           <div class="pt-1.5 px-0.5 flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar shrink-0 text-[11px]">
             <button type="button" onclick="swipeActionLocateCurrent()" title="Mở thư mục chứa tệp này"
               class="px-2.5 py-1 rounded-xl bg-[#18181c] hover:bg-[#242220] active:scale-95 text-[#e2ded6] hover:text-[#d4a359] border border-white/10 hover:border-[#d4a359]/40 flex items-center gap-1 shrink-0 transition shadow-sm">
@@ -3345,11 +3357,7 @@
             </button>
             <button type="button" onclick="swipeActionDownloadCurrent()" title="Tải tệp này về máy"
               class="px-2.5 py-1 rounded-xl bg-[#18181c] hover:bg-[#242220] active:scale-95 text-[#e2ded6] hover:text-[#d4a359] border border-white/10 hover:border-[#d4a359]/40 flex items-center gap-1 shrink-0 transition shadow-sm">
-              <span>⬇</span> <span class="font-medium" data-i18n="swipe_act_download">Tải</span>
-            </button>
-            <button type="button" onclick="openSwipeCardActionMenu(event)" title="Xem thêm tùy chọn (3 chấm)"
-              class="px-2.5 py-1 rounded-xl bg-[#18181c] hover:bg-[#242220] active:scale-95 text-[#9e988f] hover:text-white border border-white/10 hover:border-[#d4a359]/40 flex items-center gap-1 shrink-0 transition shadow-sm">
-              <span>⋯</span> <span class="font-medium" data-i18n="swipe_act_more">Thêm</span>
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> <span class="font-medium" data-i18n="swipe_act_download">Tải</span>
             </button>
           </div>
         </div>
@@ -3389,14 +3397,14 @@
               <span class="w-7 h-7 rounded-full bg-[#c25e1a]/20 text-[#d4a359] flex items-center justify-center text-xs font-bold"><i data-lucide="tag" class="w-3.5 h-3.5"></i></span>
               <div>
                 <p class="font-bold text-xs sm:text-sm text-white" data-i18n="swipe_drawer_title">Bảng Gắn Tag Siêu Tốc</p>
-                <p class="text-[10px] text-slate-400">Chạm để gắn/gỡ nhiều Tag cùng lúc • Phím 1–9 chọn nhanh</p>
+                <p class="text-[11px] text-slate-400">Chạm để gắn/gỡ nhiều Tag cùng lúc • Phím 1–9 chọn nhanh</p>
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <span class="text-[10px] text-slate-400 hidden sm:inline">Space sang tệp • Z hoàn tác</span>
+              <span class="text-[11px] text-slate-400 hidden sm:inline">Space sang tệp • Z hoàn tác</span>
               <button type="button" onclick="toggleSwipeTagDrawer(false)"
                 class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white text-xs font-bold border border-slate-700 transition flex items-center gap-1 shadow-sm">
-                <span>▼</span> <span data-i18n="swipe_tag_sheet_collapse">Thu gọn</span>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i> <span data-i18n="swipe_tag_sheet_collapse">Thu gọn</span>
               </button>
             </div>
           </div>
@@ -3426,7 +3434,7 @@
   </div>
 
   <!-- MODAL THÙNG RÁC -->
-  <div id="trashModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeTrashModal()">
+  <div id="trashModal" role="dialog" aria-modal="true" aria-label="Thùng rác" class="fixed inset-0 bg-black/75 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeTrashModal()">
     <div class="bg-[#111114] border border-white/10 rounded-2xl p-6 w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-4 gap-2">
         <div>
@@ -3439,7 +3447,7 @@
             class="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 text-xs font-semibold transition">
             Dọn sạch
           </button>
-          <button onclick="closeTrashModal()" class="p-1.5 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition"><i data-lucide="x"
+          <button onclick="closeTrashModal()" aria-label="Đóng thùng rác" class="p-1.5 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition"><i data-lucide="x"
               class="w-4 h-4"></i></button>
         </div>
       </div>
@@ -3448,10 +3456,10 @@
   </div>
 
   <!-- TOAST NOTIFICATION CONTAINER (THAY THẾ WINDOW.ALERT) -->
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-[350] pointer-events-none flex flex-col gap-2.5 max-w-sm w-full sm:w-auto px-4 sm:px-0"></div>
+  <div id="toastContainer" aria-live="polite" aria-atomic="false" class="fixed bottom-5 right-5 z-[350] pointer-events-none flex flex-col gap-2.5 max-w-sm w-full sm:w-auto px-4 sm:px-0"></div>
 
   <!-- MODAL NHẬP LIỆU ĐA NĂNG (THAY THẾ WINDOW.PROMPT) -->
-  <div id="customInputModal" class="fixed inset-0 bg-black/80 z-[280] hidden flex items-center justify-center p-4 select-none" onclick="if(event.target===this) _cancelCustomInput()">
+  <div id="customInputModal" role="dialog" aria-modal="true" aria-label="Nhập thông tin" class="fixed inset-0 bg-black/80 z-[280] hidden flex items-center justify-center p-4 select-none" onclick="if(event.target===this) _cancelCustomInput()">
     <div class="bg-[#111114] border border-white/10 rounded-2xl p-6 w-full max-w-sm sm:max-w-md shadow-2xl space-y-4" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between">
         <h3 id="customInputTitle" class="font-bold text-base text-[#f5ede0] flex items-center gap-2"></h3>
@@ -3471,7 +3479,7 @@
   </div>
 
   <!-- MODAL XÁC NHẬN AN TOÀN (THAY THẾ WINDOW.CONFIRM) -->
-  <div id="customConfirmModal" class="fixed inset-0 bg-black/80 z-[280] hidden flex items-center justify-center p-4 select-none" onclick="if(event.target===this) _cancelCustomConfirm()">
+  <div id="customConfirmModal" role="dialog" aria-modal="true" aria-label="Xác nhận thao tác" class="fixed inset-0 bg-black/80 z-[280] hidden flex items-center justify-center p-4 select-none" onclick="if(event.target===this) _cancelCustomConfirm()">
     <div class="bg-[#111114] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl space-y-4" onclick="event.stopPropagation()">
       <div class="flex items-start gap-3">
         <div id="customConfirmIconWrap" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5"></div>
@@ -3483,6 +3491,29 @@
       <div class="flex items-center justify-end gap-2 pt-2">
         <button type="button" id="customConfirmCancelBtn" onclick="_cancelCustomConfirm()" class="px-4 py-2 rounded-xl bg-[#18181c] hover:bg-[#242220] border border-white/10 active:scale-95 text-[#9e988f] hover:text-white text-xs font-semibold transition" data-i18n="cancel">Hủy</button>
         <button type="button" id="customConfirmActionBtn" onclick="_acceptCustomConfirm()" class="px-5 py-2 rounded-xl active:scale-95 text-white text-xs font-bold shadow-md transition"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PHÍM TẮT BÀN PHÍM (CHUẨN DESKTOP - PHÍM ?) -->
+  <div id="shortcutsModal" role="dialog" aria-modal="true" aria-label="Phím tắt bàn phím" class="fixed inset-0 bg-black/80 z-[275] hidden flex items-center justify-center p-4" onclick="if(event.target===this) closeShortcutsModal()">
+    <div class="bg-[#111114] border border-[#d4a359]/30 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-3.5 text-xs" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+        <h3 class="font-bold text-sm text-[#f5ede0] flex items-center gap-2">
+          <i data-lucide="command" class="w-4 h-4 text-[#d4a359]"></i> <span>Phím tắt Điều khiển nhanh</span>
+        </h3>
+        <button type="button" onclick="closeShortcutsModal()" aria-label="Đóng bảng phím tắt" class="p-1 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-2 text-[#e2ded6]">
+        <div class="flex items-center justify-between py-1 border-b border-white/5"><span>Di chuyển chọn mục (Grid / List)</span><kbd class="font-mono px-2 py-0.5 rounded bg-[#09090b] border border-white/10 text-[#d4a359]">← ↑ ↓ →</kbd></div>
+        <div class="flex items-center justify-between py-1 border-b border-white/5"><span>Mở mục đang chọn / thư mục</span><kbd class="font-mono px-2 py-0.5 rounded bg-[#09090b] border border-white/10 text-[#d4a359]">Enter</kbd></div>
+        <div class="flex items-center justify-between py-1 border-b border-white/5"><span>Quay lại / Tiến / Thư mục cha</span><kbd class="font-mono px-2 py-0.5 rounded bg-[#09090b] border border-white/10 text-[#d4a359]">Alt + ←/→/↑</kbd></div>
+        <div class="flex items-center justify-between py-1 border-b border-white/5"><span>Tìm kiếm nhanh / Bật Inspector</span><kbd class="font-mono px-2 py-0.5 rounded bg-[#09090b] border border-white/10 text-[#d4a359]">Ctrl+K • I</kbd></div>
+        <div class="flex items-center justify-between py-1 border-b border-white/5"><span>Chọn dải mục / Chọn tất cả</span><kbd class="font-mono px-2 py-0.5 rounded bg-[#09090b] border border-white/10 text-[#d4a359]">Shift+Click • Ctrl+A</kbd></div>
+        <div class="flex items-center justify-between py-1 border-b border-white/5"><span>Xóa vào Thùng rác / Thu phóng thẻ</span><kbd class="font-mono px-2 py-0.5 rounded bg-[#09090b] border border-white/10 text-[#d4a359]">Del • [ / ]</kbd></div>
+        <div class="flex items-center justify-between py-1"><span>Mở bảng phím tắt / Đóng hộp thoại</span><kbd class="font-mono px-2 py-0.5 rounded bg-[#09090b] border border-white/10 text-[#d4a359]">? • Esc</kbd></div>
       </div>
     </div>
   </div>
@@ -3502,7 +3533,7 @@
         <i data-lucide="folder-search" class="w-4 h-4 text-[#d4a359] group-hover:scale-105 shrink-0 transition"></i>
         <div class="truncate">
           <p class="font-medium leading-tight">Mở thư mục chứa</p>
-          <p id="itemActionLocatePath" class="text-[10px] text-[#9e988f] group-hover:text-[#f5ede0] truncate"></p>
+          <p id="itemActionLocatePath" class="text-[11px] text-[#9e988f] group-hover:text-[#f5ede0] truncate"></p>
         </div>
       </button>
 
@@ -4473,7 +4504,28 @@
             return;
           }
 
-          if ((e.key === "i" || e.key === "I") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          } else if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+            e.preventDefault();
+            openShortcutsModal();
+          } else if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A")) {
+            e.preventDefault();
+            selectAllCurrent();
+          } else if (e.key === "Delete" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            if (selectedFiles.size > 0) {
+              e.preventDefault();
+              deleteSelected();
+            }
+          } else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const focused = document.activeElement?.closest?.(".media-card[data-item-path], .media-row[data-item-path]");
+            if (focused) {
+              e.preventDefault();
+              handleItemClick(focused.getAttribute("data-item-path"), e);
+            }
+          } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "ArrowUp") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            if (handleBrowserGridArrowNav(e.key)) {
+              e.preventDefault();
+            }
+          } else if ((e.key === "i" || e.key === "I") && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
             toggleInspectorDrawer();
           } else if (e.key === "[" && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -4504,6 +4556,7 @@
       try {
         loadFolderTree().catch(() => {});
         updateRecentFilesWidgets(false).catch(() => {});
+        refreshSidebarTrashCount().catch(() => {});
         const urlParams = new URLSearchParams(window.location.search);
         const initialPath = urlParams.get("path") || "";
         const initialUrl = initialPath ? `${window.location.pathname}?path=${encodeURIComponent(initialPath)}` : window.location.pathname;
@@ -4624,6 +4677,7 @@
       }
       updateSidebarStorageMeter(info);
       document.getElementById("activeSharesBadge").textContent = info.active_shares_count || 0; { const sb = document.getElementById("sidebarSharesBadge"); if (sb) sb.textContent = info.active_shares_count || 0; }
+      refreshSidebarTrashCount().catch(() => {});
 
       const hostInp = document.getElementById("settingsHostDirInput");
       if (hostInp && document.activeElement !== hostInp) {
@@ -4841,6 +4895,67 @@
       await loadConnectedDevices();
     }
 
+    function buildOfflineQrUrl(dataStr) {
+      const tok = encodeURIComponent(typeof AUTH_TOKEN !== "undefined" ? (AUTH_TOKEN || "") : "");
+      return `/api/qr?data=${encodeURIComponent(dataStr || "")}&token=${tok}`;
+    }
+
+    function openShortcutsModal() {
+      const m = document.getElementById("shortcutsModal");
+      if (m) {
+        m.classList.remove("hidden");
+        safeCreateIcons(m);
+      }
+    }
+
+    function closeShortcutsModal() {
+      const m = document.getElementById("shortcutsModal");
+      if (m) m.classList.add("hidden");
+    }
+
+    async function refreshSidebarTrashCount() {
+      const badge = document.getElementById("sidebarTrashBadge");
+      if (!badge) return;
+      try {
+        const items = await api("/api/trash");
+        badge.textContent = Array.isArray(items) ? String(items.length) : "0";
+      } catch (_) {}
+    }
+
+    function handleBrowserGridArrowNav(key) {
+      const cards = Array.from(document.querySelectorAll("#fileItemsWrap .media-card[data-item-path], #fileItemsWrap .media-row[data-item-path]"));
+      if (!cards.length) return false;
+      const active = document.activeElement?.closest?.(".media-card[data-item-path], .media-row[data-item-path]");
+      let idx = active ? cards.indexOf(active) : -1;
+      let cols = 1;
+      if (viewMode === "grid" && cards.length > 1) {
+        const firstTop = Math.round(cards[0].getBoundingClientRect().top);
+        cols = cards.findIndex(c => Math.round(c.getBoundingClientRect().top) > firstTop + 10);
+        if (cols <= 0) cols = cards.length;
+      }
+      if (idx < 0) {
+        idx = 0;
+      } else if (key === "ArrowRight") {
+        idx = Math.min(cards.length - 1, idx + 1);
+      } else if (key === "ArrowLeft") {
+        idx = Math.max(0, idx - 1);
+      } else if (key === "ArrowDown") {
+        idx = Math.min(cards.length - 1, idx + cols);
+      } else if (key === "ArrowUp") {
+        idx = Math.max(0, idx - cols);
+      }
+      const nextCard = cards[idx];
+      if (!nextCard) return false;
+      nextCard.focus({ preventScroll: false });
+      const rp = nextCard.getAttribute("data-item-path");
+      const item = rp ? currentItems.find(x => x.rel_path === rp) : null;
+      const insp = document.getElementById("studioInspectorDrawer");
+      if (item && insp && !insp.classList.contains("inspector-closed")) {
+        updateInspectorItem(item);
+      }
+      return true;
+    }
+
     function setPairingProtocol(proto) {
       if (!currentPairSessionData) return;
       const qrImg = document.getElementById("trustDeviceQrImg");
@@ -4853,17 +4968,17 @@
         : (currentPairSessionData.magic_url || currentPairSessionData.lan_magic_url);
 
       if (urlInp) urlInp.value = chosenUrl;
-      if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(chosenUrl)}`;
+      if (qrImg) qrImg.src = buildOfflineQrUrl(chosenUrl);
 
       if (bPub) {
         bPub.className = proto !== "lan"
-          ? "px-2 py-0.5 rounded-md bg-[#c25e1a] text-white font-bold text-[10px] transition shadow"
-          : "px-2 py-0.5 rounded-md text-[#9e988f] hover:text-[#f5ede0] font-bold text-[10px] transition";
+          ? "px-2 py-0.5 rounded-md bg-[#b04c10] text-white font-bold text-[11px] transition shadow"
+          : "px-2 py-0.5 rounded-md text-[#9e988f] hover:text-[#f5ede0] font-bold text-[11px] transition";
       }
       if (bLan) {
         bLan.className = proto === "lan"
-          ? "px-2 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] transition shadow"
-          : "px-2 py-0.5 rounded-md text-[#9e988f] hover:text-[#f5ede0] font-bold text-[10px] transition";
+          ? "px-2 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[11px] transition shadow"
+          : "px-2 py-0.5 rounded-md text-[#9e988f] hover:text-[#f5ede0] font-bold text-[11px] transition";
       }
     }
 
@@ -4890,7 +5005,7 @@
     async function openTotpSetup() {
       const data = await api("/api/system/2fa/setup", {method: "POST"});
       document.getElementById("totpSecretText").textContent = data.secret;
-      document.getElementById("totpQrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(data.otpauth_uri)}`;
+      document.getElementById("totpQrImg").src = buildOfflineQrUrl(data.otpauth_uri);
       document.getElementById("totpSetupBox").classList.remove("hidden");
     }
 
@@ -5008,7 +5123,8 @@
       if (lb && !lb.classList.contains("hidden")) return true;
       const modals = [
         "loginModal", "firewallModal", "shareModal", "sharesManagerModal",
-        "trashModal", "tagModal", "swipeTagModal", "moveModal", "uploadChoiceModal"
+        "trashModal", "tagModal", "swipeTagModal", "moveModal", "uploadChoiceModal",
+        "shortcutsModal", "customInputModal", "customConfirmModal"
       ];
       return modals.some(id => {
         const el = document.getElementById(id);
@@ -6111,6 +6227,7 @@
 
       return `
       <div data-item-path="${escPath}" ${folderDropAttr} ${staggerStyle}
+           tabindex="0" role="button" aria-label="${safeName}"
            draggable="false"
            ondragstart="return false;"
            onpointerdown="onItemPointerDown(event, '${escPath}')"
@@ -6119,7 +6236,7 @@
         <div class="h-40 w-full relative overflow-hidden rounded-[5px] bg-[#0d0d10]">
           ${stageVisual}
           <div class="absolute top-2 left-2 z-10 flex items-center gap-1.5">
-            <button type="button" onclick="event.stopPropagation(); toggleSelect('${escPath}')"
+            <button type="button" onclick="event.stopPropagation(); toggleSelect('${escPath}', event)" aria-label="Chọn ${safeName}"
               class="select-btn w-6 h-6 rounded-lg ${isSelected ? 'bg-[#c25e1a] text-white border-[#d4a359]' : 'bg-[#09090b]/85 text-[#e2ded6] border-white/15'} flex items-center justify-center border shadow-sm">
               ${iconSvg("check", "w-3.5 h-3.5")}
             </button>
@@ -6127,13 +6244,13 @@
 
           <div class="absolute top-2 right-2 z-10 flex items-center">
             <button type="button" onclick="event.stopPropagation(); openItemActionMenu(event, '${escPath}', '${escName}', ${item.is_dir ? 1 : 0})"
-              title="Tùy chọn thao tác"
+              title="Tùy chọn thao tác" aria-label="Tùy chọn thao tác cho ${safeName}"
               class="w-7 h-7 rounded-lg bg-[#09090b]/85 hover:bg-[#18181c] text-[#e2ded6] hover:text-white border border-white/15 flex items-center justify-center transition shadow-md">
               ${iconSvg("more-vertical", "w-4 h-4")}
             </button>
           </div>
 
-          <div class="exif-hover-reveal absolute inset-x-0 bottom-0 z-[2] pt-5 pb-1.5 px-2 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex items-center justify-between text-[10px] font-mono tabular-nums pointer-events-none">
+          <div class="exif-hover-reveal absolute inset-x-0 bottom-0 z-[2] pt-5 pb-1.5 px-2 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex items-center justify-between text-[11px] font-mono tabular-nums pointer-events-none">
             <span class="card-pill bg-[#09090b]/85 px-1.5 py-0.5 rounded border border-white/10 text-[#f5ede0] truncate max-w-[125px]">${escapeHtml(leftBottomTxt)}</span>
             <span class="card-pill bg-[#09090b]/90 px-1.5 py-0.5 rounded border border-[#d4a359]/30 text-[#d4a359] shrink-0">${escapeHtml(rightBottomTxt)}</span>
           </div>
@@ -6144,11 +6261,11 @@
              title="Bấm vào đây để mở bảng Chi tiết & EXIF (Inspector)">
           <div class="flex items-center justify-between gap-1.5">
             <p class="card-title text-xs font-semibold truncate text-[#f5ede0] group-hover:text-[#d4a359] transition" title="${safeName}">${safeName}</p>
-            <span class="text-[10px] text-[#9e988f] opacity-0 group-hover:opacity-100 transition font-mono shrink-0">ⓘ</span>
+            <span class="text-[#9e988f] opacity-0 group-hover:opacity-100 transition shrink-0 inline-flex items-center" aria-hidden="true">${iconSvg("info", "w-3 h-3")}</span>
           </div>
           <div class="flex items-center justify-between text-[11px] text-[#9e988f]">
-            <span class="truncate font-mono text-[10px]">${item.is_dir ? `${item.item_count || 0} mục` : (item.exif_date || "Lưu trữ")}</span>
-            <span class="font-mono text-[10px] text-[#d4a359]/90 tabular-nums shrink-0 ml-1">${item.is_dir ? "DIR" : formatBytes(item.size)}</span>
+            <span class="truncate font-mono text-[11px]">${item.is_dir ? `${item.item_count || 0} mục` : (item.exif_date || "Lưu trữ")}</span>
+            <span class="font-mono text-[11px] text-[#d4a359]/90 tabular-nums shrink-0 ml-1">${item.is_dir ? "DIR" : formatBytes(item.size)}</span>
           </div>
           ${tagsHtml ? `<div class="flex flex-wrap gap-1 pt-0.5">${tagsHtml}</div>` : ""}
         </div>
@@ -6171,13 +6288,14 @@
 
       return `
       <div data-item-path="${escPath}" ${folderDropAttr} ${staggerStyle}
+           tabindex="0" role="button" aria-label="${safeName}"
            draggable="false"
            ondragstart="return false;"
            onpointerdown="onItemPointerDown(event, '${escPath}')"
-           onclick="handleItemClick('${escPath}')"
+           onclick="handleItemClick('${escPath}', event)"
            class="media-row group flex items-center justify-between p-2.5 bg-[#111114] hover:bg-[#18181c] border ${isSelected ? 'border-[#d4a359] bg-[#c25e1a]/15' : 'border-white/10 hover:border-[#d4a359]/40'} rounded-xl cursor-pointer transition select-none">
         <div class="flex items-center gap-3 min-w-0 pointer-events-none">
-          <input type="checkbox" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); toggleSelect('${escPath}')" class="w-4 h-4 rounded pointer-events-auto" />
+          <input type="checkbox" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); toggleSelect('${escPath}', event)" aria-label="Chọn ${safeName}" class="w-4 h-4 rounded pointer-events-auto" />
           ${iconSvg(iconMap[item.media_type] || "file", `w-5 h-5 shrink-0 ${colorMap[item.media_type] || "text-[#d4a359]"}`)}
           <div class="truncate">
             <div class="flex items-center gap-2">
@@ -6635,8 +6753,8 @@
       if (e) e.stopPropagation();
       if (dragState.suppressNextClick || dragState.active) return;
       if (Date.now() - (window.__lbClosedAt || 0) < 400) return;
-      if (selectedFiles.size > 0) {
-        toggleSelect(relPath);
+      if (selectedFiles.size > 0 || (e && (e.ctrlKey || e.metaKey || e.shiftKey))) {
+        toggleSelect(relPath, e);
         return;
       }
       openInspectorForItem(relPath);
@@ -6650,8 +6768,8 @@
       // CHẾ ĐỘ CHỌN KIỂU GOOGLE DRIVE:
       // Khi đang có ít nhất 1 file được chọn (selectedFiles.size > 0),
       // mọi cú click/chạm vào bất kỳ mục nào (thư mục hay tệp) ĐỀU LÀ CHỌN / BỎ CHỌN mục đó!
-      if (selectedFiles.size > 0) {
-        toggleSelect(relPath);
+      if (selectedFiles.size > 0 || (event && (event.ctrlKey || event.metaKey || event.shiftKey))) {
+        toggleSelect(relPath, event);
         return;
       }
 
@@ -6979,7 +7097,7 @@
               </span>
               <div class="flex items-center gap-2">
                 <a href="${streamUrl}&download=1" download class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition flex items-center gap-1 shadow">
-                  <span>⬇ Tải PDF</span>
+                  <span class="inline-flex items-center gap-1">${iconSvg("download", "w-3.5 h-3.5")} Tải PDF</span>
                 </a>
                 <a href="${streamUrl}" target="_blank" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs text-slate-200 transition font-semibold">
                   Mở tab mới ↗
@@ -7003,8 +7121,8 @@
                 <button onclick="copyDocPreContent()" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs text-cyan-300 font-semibold transition flex items-center gap-1">
                   <span class="inline-flex items-center gap-1">${iconSvg("copy", "w-3.5 h-3.5")} Sao chép</span>
                 </button>
-                <a href="${streamUrl}&download=1" download class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs text-white font-semibold transition">
-                  ⬇ Tải về
+                <a href="${streamUrl}&download=1" download class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs text-white font-semibold transition inline-flex items-center gap-1">
+                  ${iconSvg("download", "w-3.5 h-3.5")} <span>Tải về</span>
                 </a>
               </div>
             </div>
@@ -7038,7 +7156,7 @@
             </div>
             <div class="pt-2 flex flex-col gap-2">
               <a href="${streamUrl}&download=1" download class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-semibold text-xs text-white transition flex items-center justify-center gap-1.5 shadow">
-                <span>⬇</span> <span>Tải xuống để mở (${formatBytes(item.size)})</span>
+                <span class="inline-flex">${iconSvg("download", "w-3.5 h-3.5")}</span> <span>Tải xuống để mở (${formatBytes(item.size)})</span>
               </a>
               <a href="${streamUrl}" target="_blank" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs border border-slate-700 transition">
                 Mở trong tab mới ↗
@@ -7066,7 +7184,7 @@
           </div>
           <div class="pt-2">
             <a href="${url}&download=1" download class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-semibold text-xs text-white transition shadow">
-              <span>⬇</span> <span>Tải ảnh gốc về máy tính</span>
+              <span class="inline-flex">${iconSvg("download", "w-3.5 h-3.5")}</span> <span>Tải ảnh gốc về máy tính</span>
             </a>
           </div>
         </div>
@@ -7287,7 +7405,7 @@
               </div>
               <div class="flex flex-col gap-2 pt-2">
                 <a href="${url}&download=1" download class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition shadow">
-                  <span>⬇</span> <span>Tải video về máy (Xem mượt 100% bằng VLC / PotPlayer)</span>
+                  <span class="inline-flex">${iconSvg("download", "w-3.5 h-3.5")}</span> <span>Tải video về máy (Xem mượt 100% bằng VLC / PotPlayer)</span>
                 </a>
                 <button onclick="universalCopyText('${rawStreamUrl}', 'Đã copy link luồng video!')" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold text-xs border border-slate-700 flex items-center justify-center gap-1.5 transition">
                   <i data-lucide="link" class="w-3.5 h-3.5 mr-1 inline-flex"></i> <span>Sao chép Link Stream (Dán vào VLC: Media → Open Network Stream)</span>
@@ -7464,7 +7582,7 @@
       document.getElementById("shareResultInput").value = fullPublicUrl;
       document.getElementById("shareOpenLocalBtn").href = localTestUrl;
       document.getElementById("shareOpenPublicBtn").href = fullPublicUrl;
-      document.getElementById("shareQrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(fullPublicUrl)}`;
+      document.getElementById("shareQrImg").src = buildOfflineQrUrl(fullPublicUrl);
       document.getElementById("shareResultBox").classList.remove("hidden");
       loadSystemInfo();
     }
@@ -7476,7 +7594,7 @@
 
     function showManagerQr(url) {
       const box = document.getElementById("managerQrPreviewBox");
-      document.getElementById("managerQrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
+      document.getElementById("managerQrImg").src = buildOfflineQrUrl(url);
       document.getElementById("managerQrUrlText").textContent = url;
       box.classList.remove("hidden");
     }
@@ -7673,12 +7791,31 @@
       });
     }
 
-    function toggleSelect(relPath) {
+    let lastSelectedPath = null;
+
+    function toggleSelect(relPath, event) {
       if (Date.now() - (window.__lbClosedAt || 0) < 400) return;
+      const list = (_pagedSortedItems && _pagedSortedItems.length) ? _pagedSortedItems : currentItems;
+      if (event && event.shiftKey && lastSelectedPath && Array.isArray(list) && list.length) {
+        const idxA = list.findIndex(x => x.rel_path === lastSelectedPath);
+        const idxB = list.findIndex(x => x.rel_path === relPath);
+        if (idxA >= 0 && idxB >= 0) {
+          const start = Math.min(idxA, idxB);
+          const end = Math.max(idxA, idxB);
+          for (let i = start; i <= end; i++) {
+            const rp = list[i].rel_path;
+            selectedFiles.add(rp);
+            updateItemSelectionUI(rp);
+          }
+          updateSelectionBar();
+          return;
+        }
+      }
       if (selectedFiles.has(relPath)) {
         selectedFiles.delete(relPath);
       } else {
         selectedFiles.add(relPath);
+        lastSelectedPath = relPath;
       }
       updateItemSelectionUI(relPath);
       updateSelectionBar();
@@ -7696,12 +7833,14 @@
           updateItemSelectionUI(it.rel_path);
         }
       });
+      lastSelectedPath = currentItems[currentItems.length - 1].rel_path;
       updateSelectionBar();
     }
 
     function clearSelection() {
       const prev = Array.from(selectedFiles);
       selectedFiles.clear();
+      lastSelectedPath = null;
       prev.forEach(rp => updateItemSelectionUI(rp));
       cancelInlineBatchDelete();
       updateSelectionBar();
@@ -7857,6 +7996,7 @@
         clearSelection();
         navigateTo(currentPath);
         loadFolderTree();
+        refreshSidebarTrashCount().catch(() => {});
       } catch (err) {
         showToast(err.detail || err.message || "Lỗi khi xóa mục", "error");
       }
@@ -7888,6 +8028,7 @@
         }
         navigateTo(currentPath);
         loadFolderTree();
+        refreshSidebarTrashCount().catch(() => {});
       } catch (err) {
         showToast(err.detail || err.message || "Lỗi khi xóa tệp", "error");
       }
@@ -8173,6 +8314,7 @@
 
         // 5. Các Modal hộp thoại thông thường (z-110 / z-50)
         const modalClosers = [
+          { id: "shortcutsModal", fn: closeShortcutsModal },
           { id: "shareModal", fn: closeShareModal },
           { id: "sharesManagerModal", fn: closeSharesManagerModal },
           { id: "uploadChoiceModal", fn: closeUploadChoiceModal },
@@ -8710,14 +8852,15 @@
       container.innerHTML = allTags.map(tag => {
         const active = selectedTagIds.has(tag.id);
         const safeColor = ensureContrastSafeTagColor(tag.color);
+        const escTagName = String(tag.name || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `
         <div class="eclipse-tag-pill inline-flex items-center rounded-lg text-xs font-bold overflow-hidden shadow-sm ${active ? 'ring-2 ring-white scale-[1.03]' : 'opacity-90 hover:opacity-100'} transition" style="background:${safeColor}">
           <button onclick="toggleFilterTag(${tag.id})" class="px-2.5 py-1 text-white flex items-center gap-1 hover:brightness-110">
             <span>#${escapeHtml(tag.name)}</span>
             <span class="text-[10px] bg-black/35 px-1.5 py-0.2 rounded font-mono text-white">${tag.count}</span>
           </button>
-          <button type="button" onclick="openEditTagModal(${tag.id})" title="Sửa tên / đổi màu tag" class="px-1.5 py-1 bg-black/20 hover:bg-black/50 text-white/80 hover:text-white transition" class="px-1.5 py-1 bg-black/20 hover:bg-black/50 text-white/80 hover:text-white transition inline-flex items-center justify-center">${iconSvg("edit", "w-3 h-3")}</button>
-          <button type="button" onclick="deleteTag(${tag.id})" title="Xóa tag" class="px-1.5 py-1 bg-black/30 hover:bg-black/60 text-white transition" class="px-1.5 py-1 bg-black/30 hover:bg-black/60 text-white transition inline-flex items-center justify-center">${iconSvg("x", "w-3 h-3")}</button>
+          <button type="button" onclick="openEditTagModal(${tag.id})" title="Sửa tên / đổi màu tag" aria-label="Sửa tag ${escapeHtml(tag.name)}" class="px-1.5 py-1 bg-black/20 hover:bg-black/50 text-white/80 hover:text-white transition inline-flex items-center justify-center">${iconSvg("edit", "w-3 h-3")}</button>
+          <button type="button" onclick="deleteTag(${tag.id}, '${escTagName}')" title="Xóa tag" aria-label="Xóa tag ${escapeHtml(tag.name)}" class="px-1.5 py-1 bg-black/30 hover:bg-black/60 text-white transition inline-flex items-center justify-center">${iconSvg("x", "w-3 h-3")}</button>
         </div>`;
       }).join("");
     }
@@ -8753,10 +8896,19 @@
     }
 
     async function deleteTag(id, name) {
+      const label = name ? `#${name}` : "tag này";
+      const ok = await showConfirmModal({
+        title: "Xóa nhãn Tag",
+        message: `Xóa nhãn ${label}? Các tệp tin vẫn được giữ nguyên, chỉ gỡ liên kết nhãn này.`,
+        confirmText: "Xóa Tag",
+        isDestructive: true
+      });
+      if (!ok) return;
       await api(`/api/tags/${id}`, {method: "DELETE"});
       selectedTagIds.delete(id);
       await loadTags();
       navigateTo(currentPath);
+      showToast(`Đã xóa tag ${label}`, "info");
     }
 
     function setTagMode(mode) {
@@ -8860,7 +9012,7 @@
             <span class="inline-flex items-center">${checked ? iconSvg("check", "w-3 h-3 text-[#d4a359]") : "+"}</span>
             <span>#${escapeHtml(tag.name)}</span>
           </button>
-          <button type="button" onclick="event.stopPropagation(); openEditTagModal(${tag.id})" title="Sửa tên / đổi màu tag" class="px-2 py-1.5 bg-black/25 hover:bg-black/55 text-white/90 hover:text-white text-xs border-l border-black/20 transition" class="px-1.5 py-1 bg-black/20 hover:bg-black/50 text-white/80 hover:text-white transition inline-flex items-center justify-center">${iconSvg("edit", "w-3 h-3")}</button>
+          <button type="button" onclick="event.stopPropagation(); openEditTagModal(${tag.id})" title="Sửa tên / đổi màu tag" aria-label="Sửa tag ${escapeHtml(tag.name)}" class="px-2 py-1.5 bg-black/25 hover:bg-black/55 text-white/90 hover:text-white text-xs border-l border-black/20 transition inline-flex items-center justify-center">${iconSvg("edit", "w-3 h-3")}</button>
         </div>`;
       }).join("");
     }
@@ -9347,6 +9499,19 @@
       }
     }
 
+    async function recoverAllTags() {
+      try {
+        const res = await api("/api/tags/recover", { method: "POST" });
+        await loadTags();
+        renderSwipeReelsTagDock();
+        if (typeof renderSwipeQuickTags === "function") renderSwipeQuickTags();
+        const count = Number(res?.recovered || (res?.tags?.length || 0));
+        showToast(count > 0 ? `Đã khôi phục ${count} nhãn Tag` : "Đã đồng bộ danh sách Tag hiện có", "success");
+      } catch (err) {
+        showToast(err.detail || err.message || "Không thể khôi phục nhãn Tag", "error");
+      }
+    }
+
     function renderSwipeReelsTagDock() {
       const dock = document.getElementById("swipeReelsTagDock");
       if (!dock) return;
@@ -9377,7 +9542,7 @@
               <span class="text-xs font-black inline-flex items-center">${hasTag ? iconSvg("check", "w-3 h-3") : "+"}</span>
               <span>#${escapeHtml(tag.name)}</span>
             </button>
-            <button type="button" onclick="event.stopPropagation(); openEditTagModal(${tag.id})" title="Sửa tên / đổi màu tag" class="px-2 py-2 bg-black/25 hover:bg-black/55 text-white/90 hover:text-white text-xs border-l border-black/20 transition" class="px-1.5 py-1 bg-black/20 hover:bg-black/50 text-white/80 hover:text-white transition inline-flex items-center justify-center">${iconSvg("edit", "w-3 h-3")}</button>
+            <button type="button" onclick="event.stopPropagation(); openEditTagModal(${tag.id})" title="Sửa tên / đổi màu tag" aria-label="Sửa tag ${escapeHtml(tag.name)}" class="px-2 py-2 bg-black/25 hover:bg-black/55 text-white/90 hover:text-white text-xs border-l border-black/20 transition inline-flex items-center justify-center">${iconSvg("edit", "w-3 h-3")}</button>
           </div>`;
       }).join("");
     }
@@ -9884,6 +10049,8 @@
 
     async function openTrashModal() {
       const items = await api("/api/trash");
+      const trashBadge = document.getElementById("sidebarTrashBadge");
+      if (trashBadge) trashBadge.textContent = Array.isArray(items) ? String(items.length) : "0";
       const list = document.getElementById("trashList");
       if (!items.length) {
         list.innerHTML = `<p class="text-center text-slate-500 py-8 text-sm">${t("trash_empty_msg", "Thùng rác trống")}</p>`;

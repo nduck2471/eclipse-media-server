@@ -1704,3 +1704,44 @@ pub async fn logo_svg(
     )
         .into_response()
 }
+
+#[derive(Debug, Deserialize)]
+pub struct QrQuery {
+    #[serde(default)]
+    pub data: String,
+}
+
+/// Generates an offline SVG QR code without relying on third-party external APIs.
+pub async fn generate_qr_svg(_auth: RequireAuth, Query(q): Query<QrQuery>) -> Response {
+    let trimmed = q.data.trim();
+    if trimmed.is_empty() || trimmed.len() > 2048 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "detail": "Dữ liệu QR không hợp lệ" })),
+        )
+            .into_response();
+    }
+    let Ok(code) = qrcode::QrCode::new(trimmed.as_bytes()) else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "detail": "Không thể mã hóa mã QR" })),
+        )
+            .into_response();
+    };
+    let svg = code
+        .render::<qrcode::render::svg::Color<'_>>()
+        .min_dimensions(200, 200)
+        .quiet_zone(true)
+        .dark_color(qrcode::render::svg::Color("#111114"))
+        .light_color(qrcode::render::svg::Color("#ffffff"))
+        .build();
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, "image/svg+xml; charset=utf-8"),
+            (CACHE_CONTROL, "private, max-age=300"),
+        ],
+        svg,
+    )
+        .into_response()
+}

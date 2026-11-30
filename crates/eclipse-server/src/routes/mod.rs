@@ -65,6 +65,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/logo.png", get(auth::logo_png))
         .route("/api/system/logo.svg", get(auth::logo_svg))
         .route("/logo.svg", get(auth::logo_svg))
+        .route("/api/qr", get(auth::generate_qr_svg))
         // Files, Trash, Tags & Search (24 routes)
         .route("/api/fs/list", get(files::fs_list))
         .route("/api/fs/recent", get(files::fs_recent))

@@ -49,6 +49,7 @@ wry = "0.47"
 rfd = "0.15"
 jsonwebtoken = "9"
 flate2 = "1"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 [profile.release]
 opt-level = "z"

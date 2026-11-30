@@ -1652,3 +1652,50 @@ async fn test_recent_flexible_refresh_and_host_switch_tag_isolation() {
         "Host A tags leaked into Host B"
     );
 }
+
+#[tokio::test]
+async fn test_offline_qr_svg_endpoint() {
+    let fx = TempFixture::new("qr_svg");
+    let (_state, app) = setup_app(&fx, "");
+    let token = login_token(&app).await;
+
+    let qr_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/qr?data=https%3A%2F%2Fexample.com%2Fs%2Fabc123")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(qr_r.status(), StatusCode::OK);
+    assert!(qr_r
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .contains("image/svg+xml"));
+    let svg_body = String::from_utf8(
+        axum::body::to_bytes(qr_r.into_body(), 1024 * 64)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(svg_body.contains("<svg"));
+
+    let empty_r = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/qr?data=")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(empty_r.status(), StatusCode::BAD_REQUEST);
+}
