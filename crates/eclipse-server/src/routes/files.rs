@@ -1777,7 +1777,7 @@ pub struct SearchQuery {
     pub camera: String,
     #[serde(default)]
     pub media_type: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_flexible_bool")]
     pub only_files: bool,
     #[serde(default = "default_search_limit")]
     pub limit: usize,
@@ -1797,7 +1797,7 @@ pub async fn advanced_search(
     Query(query): Query<SearchQuery>,
 ) -> Result<Json<Value>, ApiErr> {
     let cfg = read_cfg(&state)?;
-    let limit = query.limit.clamp(1, 5000);
+    let limit = query.limit.clamp(1, 50_000);
 
     let total_rows: i64 = state
         .db

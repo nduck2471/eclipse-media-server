@@ -3155,6 +3155,14 @@
 
           <span id="swipeProgressText" class="font-mono text-[11px] sm:text-xs font-bold text-[#d4a359] px-1 py-0.5 shrink-0">0 / 0</span>
 
+          <!-- NÚT SWIPE NGẪU NHIÊN (SHUFFLE) -->
+          <button type="button" onclick="toggleSwipeRandomOrder()" id="swipeRandomBtn" aria-pressed="false"
+            class="h-8 px-2 rounded-xl bg-[#18181c] hover:bg-[#242220] active:scale-95 text-[#d4a359] border border-[#d4a359]/30 text-xs font-bold transition flex items-center justify-center gap-1 shrink-0"
+            title="Bật / Tắt chế độ lướt ngẫu nhiên" aria-label="Bật hoặc tắt chế độ lướt ngẫu nhiên">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline text-[11px]">Ngẫu nhiên</span>
+          </button>
+
           <!-- NÚT CHUYỂN ĐỔI CHẾ ĐỘ CÔNG THÁI HỌC: 1 TAY TRÁI vs TAY PHẢI -->
           <button type="button" onclick="toggleSwipeHandMode()" id="swipeHandModeToggleBtn"
             class="h-8 px-2 rounded-xl bg-[#18181c] hover:bg-[#242220] active:scale-95 text-[#d4a359] border border-[#d4a359]/30 text-xs font-bold transition flex items-center justify-center gap-1 shrink-0"
@@ -3811,7 +3819,7 @@
 
     function switchSettingsTab(tabName) {
       activeSettingsTab = tabName;
-      const tabs = ["theme", "security", "devices", "license"];
+      const tabs = ["theme", "security", "devices", "features"];
       tabs.forEach(tKey => {
         const pane = document.getElementById(`settingsTab_${tKey}`);
         const btn = document.getElementById(`tabBtn_${tKey}`);
@@ -8913,6 +8921,7 @@
     // =====================================================================
     let swipeDeckFilter = "untagged"; // 'untagged' | 'all' | 'selected'
     let swipeDeckScope = localStorage.getItem("eclipse_swipe_scope") || "current"; // 'current' | 'all'
+    let swipeRandomOrder = localStorage.getItem("eclipse_swipe_random") === "1";
     let swipeHandMode = localStorage.getItem("eclipse_swipe_hand_mode") || "left"; // Mặc định: Chế độ 1 Tay Trái
     let swipeAllLibraryItems = [];
     let swipeTagDrawerOpen = false;
@@ -9099,31 +9108,71 @@
       if (bAll) bAll.className = swipeDeckScope === "all" ? activeCls : idleCls;
     }
 
+    function updateSwipeRandomButtonUI() {
+      const btn = document.getElementById("swipeRandomBtn");
+      if (!btn) return;
+      btn.setAttribute("aria-pressed", swipeRandomOrder ? "true" : "false");
+      btn.className = swipeRandomOrder
+        ? "h-8 px-2 rounded-xl bg-[#b04c10] hover:bg-[#963d0b] active:scale-95 text-white border border-[#d4a359]/40 text-xs font-bold transition flex items-center justify-center gap-1 shrink-0 shadow-sm"
+        : "h-8 px-2 rounded-xl bg-[#18181c] hover:bg-[#242220] active:scale-95 text-[#d4a359] border border-[#d4a359]/30 text-xs font-bold transition flex items-center justify-center gap-1 shrink-0";
+    }
+
+    function toggleSwipeRandomOrder() {
+      swipeRandomOrder = !swipeRandomOrder;
+      try { localStorage.setItem("eclipse_swipe_random", swipeRandomOrder ? "1" : "0"); } catch (e) {}
+      updateSwipeRandomButtonUI();
+      rebuildSwipeDeck();
+      renderCurrentSwipeCard();
+      showToast(swipeRandomOrder ? "Đã bật chế độ Swipe ngẫu nhiên" : "Đã tắt chế độ ngẫu nhiên", "info");
+    }
+
+    function shuffleArrayInPlace(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+      }
+      return arr;
+    }
+
+    async function ensureSwipeAllLibraryLoaded(forceRefresh = false) {
+      if (!forceRefresh && swipeAllLibraryItems && swipeAllLibraryItems.length > 0) {
+        return true;
+      }
+      const loader = document.getElementById("swipeLoadingScopeOverlay");
+      if (loader) {
+        loader.classList.remove("hidden");
+        loader.classList.add("flex");
+      }
+      try {
+        const res = await api("/api/search?only_files=true&limit=50000");
+        swipeAllLibraryItems = (res.items || []).filter(x => !x.is_dir);
+        return true;
+      } catch (err) {
+        console.warn("Lỗi nạp danh sách tệp toàn bộ thư viện:", err);
+        showToast("Không thể nạp danh sách tệp toàn bộ thư viện.", "error");
+        return false;
+      } finally {
+        if (loader) {
+          loader.classList.add("hidden");
+          loader.classList.remove("flex");
+        }
+      }
+    }
+
     async function setSwipeDeckScope(newScope) {
       if (swipeDeckScope === newScope && swipeDeckItems.length > 0) return;
       swipeDeckScope = newScope;
       localStorage.setItem("eclipse_swipe_scope", newScope);
       updateSwipeScopeButtonsUI();
 
-      if (newScope === "all" && (!swipeAllLibraryItems || !swipeAllLibraryItems.length)) {
-        const loader = document.getElementById("swipeLoadingScopeOverlay");
-        if (loader) {
-          loader.classList.remove("hidden");
-          loader.classList.add("flex");
-        }
-        try {
-          const res = await api("/api/search?only_files=1&limit=3000");
-          swipeAllLibraryItems = (res.items || []).filter(x => !x.is_dir);
-        } catch (err) {
-          console.warn("Lỗi nạp danh sách tệp toàn bộ thư viện:", err);
-          alert("Không thể nạp danh sách tệp toàn bộ thư viện.");
+      if (newScope === "all") {
+        const ok = await ensureSwipeAllLibraryLoaded(false);
+        if (!ok) {
           swipeDeckScope = "current";
+          localStorage.setItem("eclipse_swipe_scope", "current");
           updateSwipeScopeButtonsUI();
-        } finally {
-          if (loader) {
-            loader.classList.add("hidden");
-            loader.classList.remove("flex");
-          }
         }
       }
 
@@ -9241,24 +9290,13 @@
       }
 
       updateSwipeScopeButtonsUI();
+      updateSwipeRandomButtonUI();
 
-      if (swipeDeckScope === "all" && (!swipeAllLibraryItems || !swipeAllLibraryItems.length)) {
-        const loader = document.getElementById("swipeLoadingScopeOverlay");
-        if (loader) {
-          loader.classList.remove("hidden");
-          loader.classList.add("flex");
-        }
-        try {
-          const res = await api("/api/search?only_files=1&limit=3000");
-          swipeAllLibraryItems = (res.items || []).filter(x => !x.is_dir);
-        } catch (err) {
-          console.warn("Lỗi nạp toàn bộ thư viện:", err);
+      if (swipeDeckScope === "all") {
+        const ok = await ensureSwipeAllLibraryLoaded(true);
+        if (!ok) {
           swipeDeckScope = "current";
-        } finally {
-          if (loader) {
-            loader.classList.add("hidden");
-            loader.classList.remove("flex");
-          }
+          updateSwipeScopeButtonsUI();
         }
       }
 
@@ -9302,11 +9340,14 @@
 
       if (swipeDeckFilter === "selected") {
         swipeDeckItems = sourceItems.filter(x => selectedFiles.has(x.rel_path));
-        if (!swipeDeckItems.length) swipeDeckItems = sourceItems;
+        if (!swipeDeckItems.length) swipeDeckItems = [...sourceItems];
       } else if (swipeDeckFilter === "untagged") {
         swipeDeckItems = sourceItems.filter(x => !x.tags || x.tags.length === 0);
       } else {
-        swipeDeckItems = sourceItems;
+        swipeDeckItems = [...sourceItems];
+      }
+      if (swipeRandomOrder && swipeDeckItems.length > 1) {
+        shuffleArrayInPlace(swipeDeckItems);
       }
       swipeCurrentIndex = 0;
 
