@@ -591,7 +591,7 @@ impl DesktopController {
 
         if dl_url.is_empty() {
             let fallback_url = if html_url.is_empty() {
-                "https://github.com/nduck2471/eclipse-media-server-releases/releases".to_string()
+                "https://github.com/nduck2471/eclipse-media-server/releases".to_string()
             } else {
                 html_url
             };

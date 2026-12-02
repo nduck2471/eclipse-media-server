@@ -7,7 +7,7 @@ use thiserror::Error;
 
 pub const APP_NAME: &str = "Eclipse Media Server";
 pub const APP_VERSION: &str = "1.0.0";
-pub const DEFAULT_UPDATE_REPO: &str = "nduck2471/eclipse-media-server-releases";
+pub const DEFAULT_UPDATE_REPO: &str = "nduck2471/eclipse-media-server";
 
 pub const TRASH_RETENTION_DAYS: f64 = 30.0;
 pub const PIN_RATE_LIMIT_MAX_ATTEMPTS: usize = 5;

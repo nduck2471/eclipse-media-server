@@ -284,7 +284,7 @@ jobs:
         env:
           VER: ${{ needs.prepare.outputs.version }}
           TAG: ${{ needs.prepare.outputs.tag }}
-          TARGET_REPO: ${{ secrets.RELEASE_PAT != '' && 'nduck2471/eclipse-media-server-releases' || github.repository }}
+          TARGET_REPO: ${{ github.repository }}
         run: |
           python3 -c "
           import hashlib, json, os
@@ -338,18 +338,18 @@ jobs:
       - name: Delete existing release and tag before publishing Rust edition
         if: ${{ needs.prepare.outputs.should_release == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.prepare.outputs.tag }}
-          TARGET_REPO: ${{ secrets.RELEASE_PAT != '' && 'nduck2471/eclipse-media-server-releases' || github.repository }}
+          TARGET_REPO: ${{ github.repository }}
         run: gh release delete "$TAG" -R "$TARGET_REPO" --cleanup-tag -y || true
 
       - name: Publish GitHub Release
         if: ${{ needs.prepare.outputs.should_release == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          repository: ${{ secrets.RELEASE_PAT != '' && 'nduck2471/eclipse-media-server-releases' || github.repository }}
+          repository: ${{ github.repository }}
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: "Eclipse Media Server ${{ needs.prepare.outputs.tag }}"
           generate_release_notes: true

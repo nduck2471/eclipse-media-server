@@ -5,7 +5,7 @@
   <p><em>High-performance, private, zero-trust media server powered by pure Rust (~4.4–13 MB idle RAM across tray &amp; HTTP server), featuring native desktop integration, WebP thumbnail acceleration, and automated Cloudflare tunneling.</em></p>
 
   <p>
-    <a href="https://github.com/nduck2471/eclipse-media-server-releases/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.0-blue.svg?style=flat-square" alt="Latest Release" /></a>
+    <a href="https://github.com/nduck2471/eclipse-media-server/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.0-blue.svg?style=flat-square" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/rust-workspace%20(4%20crates)-orange.svg?style=flat-square" alt="Rust Workspace" />
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-3b82f6.svg?style=flat-square" alt="Supported Platforms" />
     <img src="https://img.shields.io/badge/architecture-x64%20%7C%20Apple%20Silicon-f59e0b.svg?style=flat-square" alt="Architecture" />
@@ -19,7 +19,7 @@
 
 Tải trực tiếp bộ cài **Windows (`Setup.exe`)** và **macOS (`.dmg` cho Apple Silicon `arm64` & Intel `x86_64`)** tại trang Releases chính thức:
 
-- [**Eclipse Media Server Releases (Latest)**](https://github.com/nduck2471/eclipse-media-server-releases/releases/latest)
+- [**Eclipse Media Server Releases (Latest)**](https://github.com/nduck2471/eclipse-media-server/releases/latest)
 
 Ứng dụng hỗ trợ **In-App Auto-Update** tự động kiểm tra `version.json`, xác thực checksum **SHA-256** và nâng cấp ngầm mượt mà (tự dọn các file runtime cũ nếu nâng cấp từ bản đóng gói trước đó, giữ nguyên `.env` và thư viện `EclipseData/`).
 
