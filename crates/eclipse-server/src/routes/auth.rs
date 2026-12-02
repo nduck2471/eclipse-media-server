@@ -1702,3 +1702,59 @@ pub async fn generate_qr_svg(_auth: RequireAuth, Query(q): Query<QrQuery>) -> Re
     )
         .into_response()
 }
+
+/// Reports whether `ffmpeg` is available for video transcoding / HLS streaming.
+pub async fn ffmpeg_status(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let sys_dir = state
+        .config
+        .read()
+        .map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "detail": "Config lock poisoned" })),
+            )
+        })?
+        .system_dir
+        .clone();
+    let available = tokio::task::spawn_blocking(move || eclipse_media::is_ffmpeg_available(Some(&sys_dir)))
+        .await
+        .unwrap_or(false);
+    Ok(Json(json!({ "available": available })))
+}
+
+/// Downloads and installs `ffmpeg` automatically into `{system_dir}` (1-click setup).
+pub async fn install_ffmpeg_route(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let sys_dir = state
+        .config
+        .read()
+        .map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "detail": "Config lock poisoned" })),
+            )
+        })?
+        .system_dir
+        .clone();
+
+    match eclipse_media::install_ffmpeg(&sys_dir).await {
+        Ok(bin_path) => {
+            state.push_log(&format!(
+                "🎬 Đã cài đặt thành công ffmpeg tại {}",
+                bin_path.display()
+            ));
+            Ok(Json(json!({
+                "status": "ok",
+                "available": true,
+                "path": bin_path.to_string_lossy(),
+                "message": "Đã tải và cài đặt ffmpeg thành công!",
+            })))
+        }
+        Err(msg) => Err((StatusCode::BAD_REQUEST, Json(json!({ "detail": msg })))),
+    }
+}

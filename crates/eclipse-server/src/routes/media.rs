@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use axum::body::Body;
-use axum::extract::{Query, State};
+use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::header::{
     ACCEPT_RANGES, CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE,
     ETAG, IF_NONE_MATCH, RANGE,
@@ -20,8 +20,8 @@ use tokio_util::io::ReaderStream;
 use eclipse_core::config::get_media_type_by_name;
 use eclipse_core::sandbox::safe_resolve;
 use eclipse_media::{
-    ensure_thumbnail_blob, get_clean_mime, open_range_file_stream, parse_byte_range,
-    spawn_ffmpeg_transcode, subtitle_to_vtt,
+    ensure_hls_stream, ensure_thumbnail_blob, get_clean_mime, open_range_file_stream,
+    parse_byte_range, spawn_ffmpeg_transcode_in, subtitle_to_vtt,
 };
 
 use crate::middleware::RequireAuth;
@@ -281,7 +281,7 @@ pub async fn stream_media(
     }
 
     if query.transcode == 1 && get_media_type_by_name(&file_name, false) == "video" {
-        if let Ok(mut child) = spawn_ffmpeg_transcode(&target, query.start).await {
+        if let Ok(mut child) = spawn_ffmpeg_transcode_in(&target, query.start, Some(&cfg.system_dir)).await {
             if let Some(stdout) = child.stdout.take() {
                 tokio::spawn(async move {
                     let _ = child.wait().await;
@@ -374,4 +374,134 @@ pub async fn get_subtitle(
         )
             .into_response(),
     }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct HlsPlaylistQuery {
+    pub path: String,
+    #[serde(default)]
+    pub token: String,
+}
+
+/// Serves an on-demand HLS playlist (`index.m3u8`) for iOS/iPadOS Safari and compatible players.
+pub async fn hls_playlist(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Query(query): Query<HlsPlaylistQuery>,
+) -> Response {
+    let cfg = match state.config.read() {
+        Ok(c) => c.clone(),
+        Err(_) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "detail": "Config lock poisoned" })),
+            )
+                .into_response()
+        }
+    };
+
+    let target = match safe_resolve(&cfg.root_dir, &query.path) {
+        Ok(p) => p,
+        Err(e) => {
+            return (StatusCode::FORBIDDEN, Json(json!({ "detail": e.to_string() }))).into_response()
+        }
+    };
+
+    if !target.is_file() {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "detail": "Video không tồn tại" })),
+        )
+            .into_response();
+    }
+
+    let (session_id, playlist_path) = match ensure_hls_stream(&target, &cfg.system_dir).await {
+        Ok(res) => res,
+        Err(msg) => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({ "detail": msg })),
+            )
+                .into_response()
+        }
+    };
+
+    let Ok(raw_m3u8) = tokio::fs::read_to_string(&playlist_path).await else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "detail": "Không đọc được playlist HLS" })),
+        )
+            .into_response();
+    };
+
+    let token_suffix = if query.token.trim().is_empty() {
+        String::new()
+    } else {
+        format!("?token={}", urlencoding::encode(query.token.trim()))
+    };
+
+    let rewritten: String = raw_m3u8
+        .lines()
+        .map(|line| {
+            let trimmed = line.trim();
+            if trimmed.ends_with(".ts") && !trimmed.starts_with('#') {
+                format!("/api/media/hls/{session_id}/{trimmed}{token_suffix}")
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, "application/vnd.apple.mpegurl"),
+            (CACHE_CONTROL, "no-store"),
+        ],
+        rewritten,
+    )
+        .into_response()
+}
+
+/// Serves an individual HLS `.ts` segment from `{system_dir}/hls_cache/{session_id}/{segment}`.
+pub async fn hls_segment(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    AxumPath((session_id, segment)): AxumPath<(String, String)>,
+) -> Response {
+    let valid_session = session_id.len() == 16 && session_id.bytes().all(|b| b.is_ascii_hexdigit());
+    let valid_segment = segment.starts_with("seg_")
+        && segment.ends_with(".ts")
+        && segment.len() <= 24
+        && !segment.contains("..")
+        && !segment.contains('/')
+        && !segment.contains('\\');
+    if !valid_session || !valid_segment {
+        return (StatusCode::BAD_REQUEST, "Invalid HLS segment").into_response();
+    }
+
+    let cfg = match state.config.read() {
+        Ok(c) => c.clone(),
+        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    };
+
+    let seg_path = cfg
+        .system_dir
+        .join("hls_cache")
+        .join(&session_id)
+        .join(&segment);
+    let Ok(bytes) = tokio::fs::read(&seg_path).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, "video/mp2t"),
+            (CACHE_CONTROL, "private, max-age=300"),
+        ],
+        bytes,
+    )
+        .into_response()
 }

@@ -7322,13 +7322,39 @@
       }
     }
 
+    async function installFfmpegFromViewer(btn) {
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `${iconSvg("refresh-cw", "w-3.5 h-3.5 animate-spin")} <span>Đang tải &amp; cài đặt ffmpeg (vui lòng chờ 15–30s)...</span>`;
+      }
+      try {
+        const res = await api("/api/system/ffmpeg/install", { method: "POST" });
+        showToast(res.message || "Đã cài đặt ffmpeg thành công!", "success");
+        useVideoTranscode = true;
+        if (typeof updateTranscodeBtnUI === "function") updateTranscodeBtnUI();
+        renderVideoPlayer();
+      } catch (err) {
+        showToast(err.detail || err.message || "Không thể tự động tải ffmpeg.", "error");
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `${iconSvg("download", "w-3.5 h-3.5")} <span>Thử tải &amp; cài ffmpeg lại</span>`;
+        }
+      }
+    }
+
     function renderVideoPlayer() {
       const content = document.getElementById("lbContent");
       const banner = document.getElementById("videoFixBanner");
       const speedSel = document.getElementById("lbVideoSpeed");
-      const tcParam = useVideoTranscode ? "&transcode=1" : "";
-      const url = `/api/media/stream?path=${encodeURIComponent(currentVideoPath)}&token=${encodeURIComponent(AUTH_TOKEN)}${tcParam}`;
+      const probeVid = document.createElement("video");
+      const supportsNativeHls = Boolean(probeVid.canPlayType && probeVid.canPlayType("application/vnd.apple.mpegurl"));
       const rawStreamUrl = `${window.location.origin}/api/media/stream?path=${encodeURIComponent(currentVideoPath)}&token=${encodeURIComponent(AUTH_TOKEN)}`;
+      let url = `/api/media/stream?path=${encodeURIComponent(currentVideoPath)}&token=${encodeURIComponent(AUTH_TOKEN)}`;
+      if (useVideoTranscode) {
+        url = supportsNativeHls
+          ? `/api/media/hls/auto/index.m3u8?path=${encodeURIComponent(currentVideoPath)}&token=${encodeURIComponent(AUTH_TOKEN)}`
+          : `/api/media/stream?path=${encodeURIComponent(currentVideoPath)}&token=${encodeURIComponent(AUTH_TOKEN)}&transcode=1`;
+      }
 
       content.innerHTML = `
         <video id="activeVideoEl" src="${url}" controls autoplay playsinline
@@ -7389,7 +7415,10 @@
                 </p>
               </div>
               <div class="flex flex-col gap-2 pt-2">
-                <a href="${url}&download=1" download class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition shadow">
+                <button type="button" id="btnInstallFfmpegAuto" onclick="installFfmpegFromViewer(this)" class="w-full py-2.5 rounded-xl bg-[#b04c10] hover:bg-[#963d0b] text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition shadow cursor-pointer">
+                  <span class="inline-flex">${iconSvg("zap", "w-3.5 h-3.5")}</span> <span>Tự động tải &amp; cài ffmpeg (1-Click để phát mọi MP4/HEVC)</span>
+                </button>
+                <a href="${rawStreamUrl}&download=1" download class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition shadow">
                   <span class="inline-flex">${iconSvg("download", "w-3.5 h-3.5")}</span> <span>Tải video về máy (Xem mượt 100% bằng VLC / PotPlayer)</span>
                 </a>
                 <button onclick="universalCopyText('${rawStreamUrl}', 'Đã copy link luồng video!')" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold text-xs border border-slate-700 flex items-center justify-center gap-1.5 transition">

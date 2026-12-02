@@ -8,7 +8,7 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt, Take};
 use tokio::process::{Child, Command};
 use tokio_util::io::ReaderStream;
 
-use crate::thumb::find_ffmpeg_binary;
+use crate::thumb::{find_ffmpeg_binary_in, is_ffmpeg_available};
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -134,7 +134,16 @@ pub async fn open_range_file_stream(
 
 /// Spawns `ffmpeg` to transcode a video into fragmented MP4 on `stdout` (`pipe:1`).
 pub async fn spawn_ffmpeg_transcode(target: &Path, start_secs: f64) -> Result<Child, Error> {
-    let mut cmd = Command::new(find_ffmpeg_binary());
+    spawn_ffmpeg_transcode_in(target, start_secs, None).await
+}
+
+/// Spawns `ffmpeg` (searching `system_dir` too) to transcode a video into fragmented MP4 on `stdout`.
+pub async fn spawn_ffmpeg_transcode_in(
+    target: &Path,
+    start_secs: f64,
+    system_dir: Option<&Path>,
+) -> Result<Child, Error> {
+    let mut cmd = Command::new(find_ffmpeg_binary_in(system_dir));
     if start_secs > 0.0 && start_secs.is_finite() {
         cmd.arg("-ss").arg(format!("{start_secs:.3}"));
     }
@@ -183,6 +192,186 @@ pub async fn spawn_ffmpeg_transcode(target: &Path, start_secs: f64) -> Result<Ch
     }
 
     cmd.spawn()
+}
+
+/// Starts or reuses an on-demand HLS (`index.m3u8` + `.ts` segments) transcode in `{system_dir}/hls_cache/{session_id}`
+/// so iOS/iPadOS Safari and desktop browsers can stream and seek any `.mp4`/HEVC/MKV file smoothly.
+pub async fn ensure_hls_stream(
+    target: &Path,
+    system_dir: &Path,
+) -> Result<(String, std::path::PathBuf), String> {
+    use md5::{Digest, Md5};
+    use std::time::UNIX_EPOCH;
+
+    if !is_ffmpeg_available(Some(system_dir)) {
+        return Err("Chưa tìm thấy ffmpeg để chuyển mã HLS.".to_string());
+    }
+
+    let meta = tokio::fs::metadata(target)
+        .await
+        .map_err(|e| format!("Không đọc được tệp video: {e}"))?;
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+
+    let mut hasher = Md5::new();
+    hasher.update(target.to_string_lossy().as_bytes());
+    hasher.update(meta.len().to_le_bytes());
+    hasher.update(mtime.to_le_bytes());
+    let session_id = hex::encode(hasher.finalize())[..16].to_string();
+
+    let hls_dir = system_dir.join("hls_cache").join(&session_id);
+    let playlist_path = hls_dir.join("index.m3u8");
+    if playlist_path.is_file() {
+        return Ok((session_id, playlist_path));
+    }
+
+    tokio::fs::create_dir_all(&hls_dir)
+        .await
+        .map_err(|e| format!("Không tạo được thư mục cache HLS: {e}"))?;
+
+    let ffmpeg_bin = find_ffmpeg_binary_in(Some(system_dir));
+    let mut cmd = Command::new(&ffmpeg_bin);
+    cmd.current_dir(&hls_dir)
+        .arg("-y")
+        .arg("-i")
+        .arg(target)
+        .args([
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            "-vf",
+            "scale='min(1280,iw)':-2,format=yuv420p",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-profile:v",
+            "main",
+            "-level",
+            "4.0",
+            "-crf",
+            "23",
+            "-g",
+            "48",
+            "-sc_threshold",
+            "0",
+            "-c:a",
+            "aac",
+            "-ac",
+            "2",
+            "-ar",
+            "44100",
+            "-b:a",
+            "128k",
+            "-f",
+            "hls",
+            "-hls_time",
+            "4",
+            "-hls_playlist_type",
+            "event",
+            "-hls_flags",
+            "independent_segments",
+            "-hls_segment_filename",
+            "seg_%04d.ts",
+            "index.m3u8",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    #[cfg(windows)]
+    {
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Không khởi chạy được ffmpeg HLS: {e}"))?;
+    tokio::spawn(async move {
+        let _ = child.wait().await;
+    });
+
+    // Wait up to 8 seconds for index.m3u8 + first segment to appear
+    for _ in 0..80 {
+        if let Ok(txt) = tokio::fs::read_to_string(&playlist_path).await {
+            if txt.contains(".ts") {
+                return Ok((session_id, playlist_path));
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+
+    Err("ffmpeg đang khởi tạo luồng HLS quá lâu hoặc định dạng video không hợp lệ.".to_string())
+}
+
+/// Downloads and installs `ffmpeg` into `system_dir` automatically (1-click setup).
+pub async fn install_ffmpeg(system_dir: &Path) -> Result<std::path::PathBuf, String> {
+    if is_ffmpeg_available(Some(system_dir)) {
+        return Ok(find_ffmpeg_binary_in(Some(system_dir)));
+    }
+    tokio::fs::create_dir_all(system_dir)
+        .await
+        .map_err(|e| format!("Không tạo được thư mục hệ thống: {e}"))?;
+
+    #[cfg(windows)]
+    {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(180))
+            .build()
+            .map_err(|e| format!("Lỗi HTTP client: {e}"))?;
+        let url = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
+        let resp = client
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| format!("Không tải được ffmpeg: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(format!("Máy chủ tải ffmpeg trả về mã {}", resp.status()));
+        }
+        let zip_bytes = resp
+            .bytes()
+            .await
+            .map_err(|e| format!("Lỗi đọc gói ffmpeg: {e}"))?;
+
+        let out_path = system_dir.join("ffmpeg.exe");
+        let out_clone = out_path.clone();
+        tokio::task::spawn_blocking(move || -> Result<(), String> {
+            let reader = std::io::Cursor::new(zip_bytes);
+            let mut archive =
+                zip::ZipArchive::new(reader).map_err(|e| format!("Lỗi giải nén zip: {e}"))?;
+            for i in 0..archive.len() {
+                let mut file = archive
+                    .by_index(i)
+                    .map_err(|e| format!("Lỗi đọc mục zip: {e}"))?;
+                let name = file.name().replace('\\', "/");
+                if name.ends_with("/bin/ffmpeg.exe") || name == "ffmpeg.exe" {
+                    let mut out = std::fs::File::create(&out_clone)
+                        .map_err(|e| format!("Không ghi được ffmpeg.exe: {e}"))?;
+                    std::io::copy(&mut file, &mut out)
+                        .map_err(|e| format!("Lỗi trích xuất ffmpeg.exe: {e}"))?;
+                    return Ok(());
+                }
+            }
+            Err("Không tìm thấy bin/ffmpeg.exe trong gói tải về.".to_string())
+        })
+        .await
+        .map_err(|e| format!("Task error: {e}"))??;
+
+        if !is_ffmpeg_available(Some(system_dir)) {
+            return Err("Đã tải ffmpeg.exe nhưng không thể thực thi.".to_string());
+        }
+        Ok(out_path)
+    }
+
+    #[cfg(not(windows))]
+    {
+        Err("Trên macOS/Linux vui lòng cài bằng Homebrew (`brew install ffmpeg`) hoặc trình quản lý gói hệ thống.".to_string())
+    }
 }
 
 fn convert_srt_timestamp_line(line: &str) -> String {

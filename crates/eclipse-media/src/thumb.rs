@@ -44,7 +44,8 @@ fn md5_hex(bytes: &[u8]) -> String {
     hex::encode(hasher.finalize())
 }
 
-pub(crate) fn find_ffmpeg_binary() -> PathBuf {
+/// Resolves the `ffmpeg` executable path, checking exe dir, `system_dir`, Homebrew paths, and `PATH`.
+pub fn find_ffmpeg_binary_in(system_dir: Option<&Path>) -> PathBuf {
     let bin_name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
     if let Ok(exe) = std::env::current_exe() {
         if let Some(parent) = exe.parent() {
@@ -54,7 +55,42 @@ pub(crate) fn find_ffmpeg_binary() -> PathBuf {
             }
         }
     }
-    PathBuf::from("ffmpeg")
+    if let Some(sys) = system_dir {
+        let candidate = sys.join(bin_name);
+        if candidate.is_file() {
+            return candidate;
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        for p in ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"] {
+            let candidate = PathBuf::from(p);
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+    }
+    PathBuf::from(bin_name)
+}
+
+pub(crate) fn find_ffmpeg_binary() -> PathBuf {
+    find_ffmpeg_binary_in(None)
+}
+
+/// Checks whether a working `ffmpeg` binary is available.
+pub fn is_ffmpeg_available(system_dir: Option<&Path>) -> bool {
+    let bin = find_ffmpeg_binary_in(system_dir);
+    let mut cmd = Command::new(&bin);
+    cmd.arg("-version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd.status().map(|s| s.success()).unwrap_or(false)
 }
 
 /// SQLite-backed BLOB store for generated media thumbnails (`{system_dir}/thumbnails.db`).
