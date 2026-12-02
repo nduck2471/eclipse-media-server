@@ -1673,6 +1673,95 @@
       backface-visibility: hidden;
       contain: layout style;
     }
+
+    /* Responsive Header Bar: keeps Forward/Backward/Up + Breadcrumb visible on iPad & iPhone */
+    .eclipse-header {
+      min-height: 3.25rem;
+    }
+    .eclipse-hdr-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .eclipse-hdr-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+      flex: 1 1 0%;
+    }
+    .eclipse-hdr-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+    #headerSearchBox {
+      width: 15rem;
+    }
+    #headerSearchBox:focus-within {
+      width: 18rem;
+    }
+    @media (max-width: 1023px) {
+      .eclipse-header {
+        height: auto !important;
+        flex-wrap: wrap;
+        row-gap: 0.45rem;
+        padding-top: 0.45rem;
+        padding-bottom: 0.45rem;
+      }
+      .eclipse-hdr-brand {
+        order: 1;
+      }
+      .eclipse-hdr-actions {
+        order: 2;
+        flex: 1 1 auto;
+        justify-content: flex-end;
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+      .eclipse-hdr-nav {
+        order: 3;
+        flex: 1 0 100%;
+        width: 100%;
+        padding-top: 0.4rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      body[data-theme="light"] .eclipse-hdr-nav {
+        border-top-color: #e7e5e4;
+      }
+      #headerSearchBox {
+        width: auto;
+        flex: 1 1 8.5rem;
+        max-width: 14rem;
+        min-width: 5.5rem;
+      }
+      #headerSearchBox:focus-within {
+        width: auto;
+        max-width: 16rem;
+      }
+    }
+    @media (max-width: 639px) {
+      .eclipse-header {
+        padding-left: 0.625rem;
+        padding-right: 0.625rem;
+      }
+      .eclipse-hdr-actions {
+        gap: 0.25rem;
+      }
+      #headerSearchWrap {
+        flex: 1 1 100%;
+        order: 9;
+        margin-top: 0.15rem;
+      }
+      #headerSearchBox,
+      #headerSearchBox:focus-within {
+        width: 100%;
+        max-width: none;
+      }
+    }
   </style>
 </head>
 
@@ -1752,20 +1841,18 @@
     </div>
   </div>
 
-  <!-- HEADER CHÍNH: 1 HÀNG DUY NHẤT (SINGLE-ROW COMMAND BAR) -->
+  <!-- HEADER CHÍNH: SINGLE-ROW TRÊN DESKTOP, TỰ TÁCH HÀNG GỌN TRÊN IPAD / IPHONE -->
   <header style="position: relative; z-index: 40;"
-    class="relative z-40 bg-[#111114] border-b border-white/10 px-3 sm:px-4 h-13 flex items-center justify-between gap-2 sm:gap-4 shrink-0 transition-all select-none">
-    
-    <!-- BÊN TRÁI: 3 gạch + Logo + Brand + Breadcrumbs + Stats (1 hàng liên kết duy nhất) -->
-    <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
-      <!-- 3 Gạch: Nút duyệt hệ thống chính -->
+    class="eclipse-header relative z-40 bg-[#111114] border-b border-white/10 px-3 sm:px-4 h-13 flex items-center justify-between gap-2 sm:gap-3 shrink-0 transition-all select-none">
+
+    <!-- 1. BRAND + MENU 3 GẠCH -->
+    <div class="eclipse-hdr-brand">
       <button id="sidebarToggleBtn" onclick="toggleSidebar()" 
         class="w-8 h-8 rounded-xl bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#d4a359] hover:text-white transition flex items-center justify-center shrink-0 active:scale-95 cursor-pointer shadow-xs" 
         title="Mở thanh điều hướng / duyệt thư mục (3 gạch)" aria-label="Bật/tắt thanh điều hướng">
         <i data-lucide="menu" class="w-4 h-4"></i>
       </button>
 
-      <!-- Logo & Brand Name -->
       <div class="flex items-center gap-1.5 cursor-pointer shrink-0" onclick="navigateTo('')" title="Về thư mục gốc">
         <div class="w-7 h-7 rounded-lg bg-[#09090b] border border-[#d4a359]/30 p-0.5 flex items-center justify-center shadow-sm shrink-0">
           <img src="/icons/eclipse_logo.png" alt="EclipseDrive" class="w-full h-full object-contain rounded-md" />
@@ -1774,10 +1861,10 @@
       </div>
 
       <span id="readOnlyHeaderBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#d4a359]/15 text-[#d4a359] border border-[#d4a359]/35 shrink-0 flex items-center gap-1"><i data-lucide="lock" class="w-3 h-3 shrink-0"></i> SAFE</span>
-      
-      <span class="text-[#9e988f] opacity-40 select-none shrink-0">/</span>
+    </div>
 
-      <!-- Cụm Nút Điều Hướng Trực Quan Cho Desktop & iPad (Header Navigation Cluster) -->
+    <!-- 2. ĐIỀU HƯỚNG (BACK / FORWARD / UP) + BREADCRUMB + STATS (KHÔNG BAO GIỜ BỊ CẮT TRÊN IPAD/IPHONE) -->
+    <div class="eclipse-hdr-nav">
       <div class="flex items-center gap-1 shrink-0">
         <button id="navBackBtn" type="button" onclick="goBackFolder()" disabled
           class="h-8 w-8 rounded-lg bg-[#18181c] border border-white/10 flex items-center justify-center text-[#d4a359] hover:bg-[#222228] hover:border-[#d4a359]/30 active:scale-95 disabled:opacity-25 disabled:pointer-events-none transition-all shadow-sm cursor-pointer"
@@ -1803,9 +1890,9 @@
       </div>
 
       <!-- Breadcrumb: Đường dẫn thư mục -->
-      <div id="breadcrumb" class="flex items-center gap-1 text-xs overflow-x-auto no-scrollbar py-0.5 min-w-0"></div>
+      <div id="breadcrumb" class="flex items-center gap-1 text-xs overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"></div>
 
-      <!-- Stats: Số lượng & Dung lượng (đi liền cùng hàng bên trái) -->
+      <!-- Stats: Số lượng & Dung lượng -->
       <div id="stageStatsBar" class="hidden md:flex items-center gap-1.5 text-xs text-[#9e988f] shrink-0 font-mono ml-1 pl-2 border-l border-white/10">
         <span id="stageItemCount" class="text-[#d4a359] font-semibold tabular-nums">0 mục</span>
         <span class="opacity-40">•</span>
@@ -1813,11 +1900,11 @@
       </div>
     </div>
 
-    <!-- BÊN PHẢI: TÌM KIẾM + TẢI LÊN + HIỂN THỊ + KÍNH LỎNG + THEME + CÀI ĐẶT + INFO (ĐẨY HẾT SANG PHẢI) -->
-    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
+    <!-- 3. TÌM KIẾM + TÁC VỤ + CÀI ĐẶT -->
+    <div class="eclipse-hdr-actions">
       <!-- Ô tìm kiếm nhỏ gọn (Inline search) -->
-      <div class="relative flex items-center">
-        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-white/10 bg-[#09090b] text-xs w-36 sm:w-48 md:w-64 focus-within:w-72 focus-within:border-[#d4a359] transition-all">
+      <div id="headerSearchWrap" class="relative flex items-center">
+        <div id="headerSearchBox" class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-white/10 bg-[#09090b] text-xs focus-within:border-[#d4a359] transition-all">
           <i data-lucide="search" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i>
           <input id="searchInput" type="text" data-i18n-placeholder="search_placeholder" placeholder="Tìm tệp, EXIF, tag..."
             class="w-full bg-transparent text-xs text-[#f5ede0] focus:outline-none min-w-0"
