@@ -1459,12 +1459,8 @@ pub async fn recover_tags(
             let mut candidates: Vec<PathBuf> = Vec::new();
             if let Some(parent) = cfg.root_dir.parent() {
                 candidates.push(parent.join(".eclipse_system").join("eclipse.db"));
-                candidates.push(parent.join(".lumina_system").join("lumina.db"));
                 candidates.push(parent.join("eclipse.db"));
-                candidates.push(parent.join("lumina.db"));
             }
-            candidates.push(cfg.root_dir.join(".lumina_system").join("lumina.db"));
-            candidates.push(cfg.root_dir.join(".lumina_system").join("eclipse.db"));
 
             let active_canon = fs::canonicalize(&cfg.db_path).unwrap_or_else(|_| cfg.db_path.clone());
             for cand in candidates {

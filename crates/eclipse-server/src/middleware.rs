@@ -174,7 +174,8 @@ pub fn extract_query_param(query: Option<&str>, keys: &[&str]) -> Option<String>
     None
 }
 
-pub fn verify_trusted_device_request(
+/// Verifies only explicit trusted-device credentials (cookie, `x-trusted-device`, or `trust_key`/`key`).
+pub fn verify_device_cert_request(
     state: &AppState,
     headers: &HeaderMap,
     query: Option<&str>,
@@ -219,6 +220,26 @@ pub fn verify_trusted_device_request(
             return (true, Some(q_key));
         }
     }
+
+    (false, None)
+}
+
+pub fn verify_trusted_device_request(
+    state: &AppState,
+    headers: &HeaderMap,
+    query: Option<&str>,
+    client_ip: &str,
+) -> (bool, Option<String>) {
+    let (cert_ok, q_trust) = verify_device_cert_request(state, headers, query, client_ip);
+    if cert_ok {
+        return (true, q_trust);
+    }
+
+    let secret_key = state
+        .config
+        .read()
+        .map(|c| c.secret_key.clone())
+        .unwrap_or_default();
 
     let raw_admin = headers
         .get(AUTHORIZATION)
@@ -407,15 +428,17 @@ pub async fn waf_middleware(State(state): State<AppState>, req: Request, next: N
         .map(|c| c.env_file.clone())
         .unwrap_or_default();
 
-    let (trusted, verified_q_trust) = verify_trusted_device_request(
+    let (device_trusted, verified_q_trust) = verify_device_cert_request(
         &state,
         req.headers(),
         query_opt.as_deref(),
         &client_ip,
     );
+    let trusted = device_trusted
+        || verify_trusted_device_request(&state, req.headers(), query_opt.as_deref(), &client_ip).0;
 
     if is_request_from_public_proxy(req.headers(), &direct_ip) {
-        if is_disposable_share_only_host(req.headers(), &env_file) && !share_only {
+        if is_disposable_share_only_host(req.headers(), &env_file) && !share_only && !device_trusted {
             return fake_404_response(&path, is_https);
         }
         if !is_allowed_public_route(&path) && !trusted {
@@ -476,7 +499,6 @@ impl FromRequestParts<AppState> for RequireAuth {
             let jar = CookieJar::from_headers(&parts.headers);
             raw_token = jar
                 .get("eclipse_token")
-                .or_else(|| jar.get("lumina_token"))
                 .map(|c| c.value().to_string());
         }
 

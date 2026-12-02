@@ -1005,8 +1005,8 @@
     const SHARE_TOKEN = "__SHARE_TOKEN__";
     const SHARE_PIN = "__SHARE_PIN__";
     const INITIAL_DATA = __INITIAL_DATA_JSON__;
-    const SORT_PREF_KEY = "luminadrive_sort_pref";
-    const GROUP_PREF_KEY = "luminadrive_group_pref";
+    const SORT_PREF_KEY = "eclipsedrive_sort_pref";
+    const GROUP_PREF_KEY = "eclipsedrive_group_pref";
 
     let currentDir = "";
     let shareMeta = INITIAL_DATA;
@@ -1853,7 +1853,7 @@
       if (!hashKey) throw new Error("Thiếu khóa giải mã #Hash ở đuôi đường link!");
 
       const enc = new TextEncoder();
-      const proofBytes = sha256BytesSync(enc.encode("lumina-e2ee:" + hashKey));
+      const proofBytes = sha256BytesSync(enc.encode("eclipse-e2ee:" + hashKey));
       const proofHex = Array.from(proofBytes).map(b => b.toString(16).padStart(2, "0")).join("");
 
       const res = await fetch(rawUrl, {

@@ -217,7 +217,6 @@ async fn test_stage1_api_parity_and_sandbox() {
         .map(|h| h.to_str().unwrap().to_string())
         .collect();
     assert!(set_cookies.iter().any(|c| c.starts_with("eclipse_token=")));
-    assert!(set_cookies.iter().any(|c| c.starts_with("lumina_token=")));
 
     let login_bytes = axum::body::to_bytes(resp_ok.into_body(), 1024 * 64).await.unwrap();
     let login_json: Value = serde_json::from_slice(&login_bytes).unwrap();
@@ -423,7 +422,7 @@ async fn test_waf_dual_domain_geo_ban_and_headers() {
         .headers()
         .get_all(header::SET_COOKIE)
         .iter()
-        .any(|v| v.to_str().unwrap().starts_with("lumina_trusted_device=")));
+        .any(|v| v.to_str().unwrap().starts_with("eclipse_trusted_device=")));
 
     // Geo-Block foreign IP (using CF-IPCountry header to avoid network dependency)
     let resp_fw = app

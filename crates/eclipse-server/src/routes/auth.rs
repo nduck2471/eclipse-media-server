@@ -211,10 +211,13 @@ pub async fn login(
 
     let mut resp = Json(body).into_response();
 
-    for name in ["eclipse_token", "lumina_token"] {
-        if let Ok(val) = HeaderValue::from_str(&build_auth_cookie(name, token.clone(), 86400 * 30, is_https)) {
-            resp.headers_mut().append(SET_COOKIE, val);
-        }
+    if let Ok(val) = HeaderValue::from_str(&build_auth_cookie(
+        "eclipse_token",
+        token.clone(),
+        86400 * 30,
+        is_https,
+    )) {
+        resp.headers_mut().append(SET_COOKIE, val);
     }
     if let Some(td_tok) = new_trusted_token {
         if let Ok(val) = HeaderValue::from_str(&build_auth_cookie(
@@ -235,10 +238,8 @@ pub async fn logout() -> Response {
         "message": "Đã đăng xuất",
     }))
     .into_response();
-    for name in ["eclipse_token", "lumina_token"] {
-        if let Ok(val) = HeaderValue::from_str(&build_auth_cookie(name, String::new(), 0, false)) {
-            resp.headers_mut().append(SET_COOKIE, val);
-        }
+    if let Ok(val) = HeaderValue::from_str(&build_auth_cookie("eclipse_token", String::new(), 0, false)) {
+        resp.headers_mut().append(SET_COOKIE, val);
     }
     resp
 }
@@ -877,7 +878,7 @@ pub async fn activate_trusted_device(
     let html = format!(
         r#"<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Kết nối thành công</title><script>
     try {{
-      localStorage.setItem("lumina_trusted_device", "{cookie_val}");
+      localStorage.setItem("eclipse_trusted_device", "{cookie_val}");
       document.cookie = "{TRUSTED_COOKIE_NAME}={cookie_val}; path=/; max-age=" + (86400 * 90) + "; SameSite=Lax";
     }} catch (e) {{}}
     window.location.replace("{target_url}");
@@ -920,7 +921,7 @@ pub async fn setup_totp_2fa(
             )
         })?;
 
-    let otpauth_uri = format!("otpauth://totp/LuminaDrive:Admin?secret={secret}&issuer=LuminaDrive");
+    let otpauth_uri = format!("otpauth://totp/EclipseDrive:Admin?secret={secret}&issuer=EclipseDrive");
     Ok(Json(json!({
         "secret": secret,
         "otpauth_uri": otpauth_uri,

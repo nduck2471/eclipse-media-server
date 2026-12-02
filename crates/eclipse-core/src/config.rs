@@ -29,7 +29,6 @@ pub const IGNORE_SCAN_DIRS: &[&str] = &[
     ".idea",
     ".vscode",
     ".eclipse_system",
-    ".lumina_system",
     "desktop.ini",
     "thumbs.db",
     ".ds_store",
@@ -110,20 +109,11 @@ fn format_env_value(val: &str) -> String {
     }
 }
 
-/// Updates or appends keys in `.env` while preserving comments, blank lines, and normalizing legacy `LUMINA_*` keys.
+/// Updates or appends keys in `.env` while preserving comments and blank lines.
 pub fn save_env_values(env_path: &Path, updates: &HashMap<String, String>) -> Result<(), ConfigError> {
-    let normalize_key = |k: &str| -> String {
-        match k {
-            "LUMINA_ROOT" => "ECLIPSE_ROOT".to_string(),
-            "LUMINA_PASSWORD" => "ECLIPSE_PASSWORD".to_string(),
-            "LUMINA_SECRET" => "ECLIPSE_SECRET".to_string(),
-            other => other.to_string(),
-        }
-    };
-
-    let mut normalized: HashMap<String, String> = HashMap::new();
+    let mut trimmed_updates: HashMap<String, String> = HashMap::new();
     for (k, v) in updates {
-        normalized.insert(normalize_key(k.trim()), v.clone());
+        trimmed_updates.insert(k.trim().to_string(), v.clone());
     }
 
     let mut out_lines: Vec<String> = Vec::new();
@@ -136,13 +126,11 @@ pub fn save_env_values(env_path: &Path, updates: &HashMap<String, String>) -> Re
             if !trimmed.is_empty() && !trimmed.starts_with('#') {
                 if let Some((k_raw, _)) = trimmed.split_once('=') {
                     let k = k_raw.trim();
-                    if matches!(k, "LUMINA_ROOT" | "LUMINA_PASSWORD" | "LUMINA_SECRET")
-                        || existing_keys.contains(k)
-                    {
+                    if existing_keys.contains(k) {
                         continue;
                     }
                     existing_keys.insert(k.to_string());
-                    if let Some(new_val) = normalized.get(k) {
+                    if let Some(new_val) = trimmed_updates.get(k) {
                         out_lines.push(format!("{k}={}", format_env_value(new_val)));
                         continue;
                     }
@@ -152,14 +140,14 @@ pub fn save_env_values(env_path: &Path, updates: &HashMap<String, String>) -> Re
         }
     }
 
-    let mut new_keys: Vec<String> = normalized
+    let mut new_keys: Vec<String> = trimmed_updates
         .keys()
         .filter(|k| !existing_keys.contains(*k))
         .cloned()
         .collect();
     new_keys.sort();
     for k in new_keys {
-        if let Some(v) = normalized.get(&k) {
+        if let Some(v) = trimmed_updates.get(&k) {
             out_lines.push(format!("{k}={}", format_env_value(v)));
         }
     }
@@ -190,12 +178,8 @@ pub fn clean_windows_path(p: PathBuf) -> PathBuf {
     }
 }
 
-fn first_non_empty(candidates: &[Option<String>]) -> Option<String> {
-    candidates
-        .iter()
-        .flatten()
-        .map(|s| s.trim().to_string())
-        .find(|s| !s.is_empty())
+fn non_empty(val: Option<String>) -> Option<String> {
+    val.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
 fn resolve_existing_dir(candidates: &[PathBuf], fallback: PathBuf) -> PathBuf {
@@ -799,8 +783,7 @@ impl AppConfig {
         };
 
         let raw_root = clean_windows_path(root_override.unwrap_or_else(|| {
-            let from_cfg = first_non_empty(&[env_get("ECLIPSE_ROOT"), env_get("LUMINA_ROOT")]);
-            match from_cfg {
+            match non_empty(env_get("ECLIPSE_ROOT")) {
                 Some(p) => PathBuf::from(p),
                 None => resolved.default_root,
             }
@@ -823,17 +806,11 @@ impl AppConfig {
         let static_dir = clean_windows_path(static_override.unwrap_or(resolved.static_dir));
         let templates_dir = clean_windows_path(resolved.templates_dir);
 
-        let admin_password = first_non_empty(&[
-            env_get("ECLIPSE_PASSWORD"),
-            env_get("LUMINA_PASSWORD"),
-        ])
-        .unwrap_or_else(|| "123456".to_string());
+        let admin_password = non_empty(env_get("ECLIPSE_PASSWORD"))
+            .unwrap_or_else(|| "123456".to_string());
 
-        let secret_key = first_non_empty(&[
-            env_get("ECLIPSE_SECRET"),
-            env_get("LUMINA_SECRET"),
-        ])
-        .unwrap_or_else(|| {
+        let secret_key = non_empty(env_get("ECLIPSE_SECRET"))
+            .unwrap_or_else(|| {
             let mut bytes = [0u8; 24];
             rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut bytes);
             let generated = hex::encode(bytes);
@@ -926,7 +903,7 @@ mod tests {
         fs::write(
             &env_path,
             format!(
-                "# comment\nLUMINA_ROOT=\"{}\"\nECLIPSE_PASSWORD='secret99'\nSERVER_PORT=8123\nREAD_ONLY_MODE=1\nAPP_LANG=en\n",
+                "# comment\nECLIPSE_ROOT=\"{}\"\nECLIPSE_PASSWORD='secret99'\nSERVER_PORT=8123\nREAD_ONLY_MODE=1\nAPP_LANG=en\n",
                 media_dir.display()
             ),
         )
@@ -976,17 +953,17 @@ mod tests {
         fs::create_dir_all(&tmp).unwrap();
 
         let env_path = tmp.join(".env");
-        fs::write(&env_path, "# Eclipse Config\nLUMINA_PASSWORD=oldpass\nSERVER_PORT=8000\n").unwrap();
+        fs::write(&env_path, "# Eclipse Config\nECLIPSE_PASSWORD=oldpass\nSERVER_PORT=8000\n").unwrap();
 
         let mut updates = HashMap::new();
         updates.insert("SERVER_PORT".to_string(), "9090".to_string());
         updates.insert("ECLIPSE_ROOT".to_string(), "D:\\My Photos\\Album".to_string());
-        updates.insert("LUMINA_PASSWORD".to_string(), "newpass".to_string());
+        updates.insert("ECLIPSE_PASSWORD".to_string(), "newpass".to_string());
         save_env_values(&env_path, &updates).unwrap();
 
         let content = fs::read_to_string(&env_path).unwrap();
         assert!(content.contains("# Eclipse Config"));
-        assert!(!content.contains("LUMINA_PASSWORD"));
+        assert!(content.contains("ECLIPSE_PASSWORD=newpass"));
         assert!(content.contains("ECLIPSE_ROOT=\"D:\\My Photos\\Album\""));
 
         let parsed = read_env_file(&env_path);

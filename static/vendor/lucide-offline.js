@@ -1,5 +1,5 @@
 /**
- * Lumina / Eclipse Offline Lucide Icon Engine (100% Self-Contained SVG Bundle)
+ * Eclipse Offline Lucide Icon Engine (100% Self-Contained SVG Bundle)
  * Hoạt động độc lập hoàn toàn khi mạng nội bộ LAN Offline (không cần Internet / CDN).
  * Minimalist Unified Iconography: stroke-width="1.65" currentColor
  */

@@ -1,5 +1,5 @@
 /**
- * Lumina Media Server - Internationalization (i18n) Engine
+ * Eclipse Media Server - Internationalization (i18n) Engine
  * Supported Languages:
  *   - vi: Tiếng Việt (Default)
  *   - en: English
@@ -11,7 +11,7 @@
  *   - fr: Français (French)
  */
 
-const LUMINA_LANGUAGES = {
+const ECLIPSE_LANGUAGES = {
   vi: { name: "Tiếng Việt", flag: "🇻🇳" },
   en: { name: "English", flag: "🇺🇸" },
   ja: { name: "日本語", flag: "🇯🇵" },
@@ -22,7 +22,7 @@ const LUMINA_LANGUAGES = {
   fr: { name: "Français", flag: "🇫🇷" }
 };
 
-const LUMINA_TRANSLATIONS = {
+const ECLIPSE_TRANSLATIONS = {
   vi: {
     app_title: "Eclipse",
     app_subtitle: "Media Server",
@@ -2054,29 +2054,28 @@ const LUMINA_TRANSLATIONS = {
   }
 };
 
-class LuminaI18n {
+class EclipseI18n {
   constructor() {
     this.currentLang = this.detectLanguage();
   }
 
   detectLanguage() {
-    const saved = localStorage.getItem("eclipse_lang") || localStorage.getItem("lumina_lang");
-    if (saved && LUMINA_LANGUAGES[saved]) return saved;
+    const saved = localStorage.getItem("eclipse_lang");
+    if (saved && ECLIPSE_LANGUAGES[saved]) return saved;
 
     const navLang = (navigator.language || navigator.userLanguage || "").toLowerCase();
-    for (const code of Object.keys(LUMINA_LANGUAGES)) {
+    for (const code of Object.keys(ECLIPSE_LANGUAGES)) {
       if (navLang.startsWith(code)) return code;
     }
     return "vi";
   }
 
   setLanguage(lang) {
-    if (!LUMINA_LANGUAGES[lang]) return;
+    if (!ECLIPSE_LANGUAGES[lang]) return;
     this.currentLang = lang;
     localStorage.setItem("eclipse_lang", lang);
-    try { localStorage.removeItem("lumina_lang"); } catch (e) {}
     document.documentElement.lang = lang;
-    document.querySelectorAll(".lumina-lang-select").forEach(sel => {
+    document.querySelectorAll(".eclipse-lang-select").forEach(sel => {
       if (sel.value !== lang) sel.value = lang;
     });
     this.applyAll();
@@ -2088,11 +2087,11 @@ class LuminaI18n {
       params = fallback;
       fallback = "";
     }
-    const dict = LUMINA_TRANSLATIONS[this.currentLang] || LUMINA_TRANSLATIONS.vi;
+    const dict = ECLIPSE_TRANSLATIONS[this.currentLang] || ECLIPSE_TRANSLATIONS.vi;
     let res = "";
     if (dict && dict[key] !== undefined) res = dict[key];
     else {
-      const viDict = LUMINA_TRANSLATIONS.vi;
+      const viDict = ECLIPSE_TRANSLATIONS.vi;
       if (viDict && viDict[key] !== undefined) res = viDict[key];
       else res = fallback || key;
     }
@@ -2128,7 +2127,7 @@ class LuminaI18n {
 
   renderLanguageSelector(containerEl) {
     if (!containerEl) return;
-    const optionsHtml = Object.entries(LUMINA_LANGUAGES).map(([code, meta]) => {
+    const optionsHtml = Object.entries(ECLIPSE_LANGUAGES).map(([code, meta]) => {
       const active = code === this.currentLang ? "selected" : "";
       return `<option value="${code}" ${active} class="bg-slate-900 text-slate-100">${meta.flag} ${meta.name}</option>`;
     }).join("");
@@ -2136,13 +2135,13 @@ class LuminaI18n {
     containerEl.innerHTML = `
       <div class="inline-flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs transition shadow-sm">
         <span class="text-xs"></span>
-        <select class="lumina-lang-select bg-transparent text-slate-200 text-xs font-semibold focus:outline-none cursor-pointer">
+        <select class="eclipse-lang-select bg-transparent text-slate-200 text-xs font-semibold focus:outline-none cursor-pointer">
           ${optionsHtml}
         </select>
       </div>
     `;
 
-    const selectEl = containerEl.querySelector(".lumina-lang-select");
+    const selectEl = containerEl.querySelector(".eclipse-lang-select");
     if (selectEl) {
       selectEl.addEventListener("change", (e) => {
         this.setLanguage(e.target.value);
@@ -2151,5 +2150,5 @@ class LuminaI18n {
   }
 }
 
-window.i18n = new LuminaI18n();
+window.i18n = new EclipseI18n();
 window.t = (key, fallback, params) => window.i18n.t(key, fallback, params);

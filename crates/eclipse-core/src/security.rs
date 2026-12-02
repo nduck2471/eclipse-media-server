@@ -23,7 +23,7 @@ type HmacSha1 = Hmac<Sha1>;
 pub const MAX_FAILED_ATTEMPTS: usize = 5;
 pub const FAIL_WINDOW_SECONDS: f64 = 900.0;
 pub const BAN_DURATION_SECONDS: f64 = 86400.0;
-pub const TRUSTED_COOKIE_NAME: &str = "lumina_trusted_device";
+pub const TRUSTED_COOKIE_NAME: &str = "eclipse_trusted_device";
 
 pub fn now_secs() -> f64 {
     SystemTime::now()

@@ -3594,7 +3594,6 @@
         const tk = params.get("trust_key") || params.get("key");
         if (tk) {
           localStorage.setItem("eclipse_trusted_device", tk);
-          localStorage.setItem("lumina_trusted_device", tk);
           try {
             document.cookie = `eclipse_trusted_device=${tk}; path=/; max-age=${86400 * 90}; SameSite=Lax`;
           } catch (e) {}
@@ -3730,8 +3729,8 @@
     const SORT_PREF_KEY = "eclipsedrive_sort_pref";
     const GROUP_PREF_KEY = "eclipsedrive_group_pref";
 
-    let AUTH_TOKEN = localStorage.getItem("eclipse_token") || localStorage.getItem("lumina_token") || "";
-    let TRUSTED_DEVICE_TOKEN = localStorage.getItem("eclipse_trusted_device") || localStorage.getItem("lumina_trusted_device") || "";
+    let AUTH_TOKEN = localStorage.getItem("eclipse_token") || "";
+    let TRUSTED_DEVICE_TOKEN = localStorage.getItem("eclipse_trusted_device") || "";
     let currentPath = "";
     let currentItems = [];
     let orderedPlayableItems = [];
@@ -4068,7 +4067,7 @@
       const headers = options.headers || {};
       headers["ngrok-skip-browser-warning"] = "true";
       if (AUTH_TOKEN) headers["Authorization"] = `Bearer ${AUTH_TOKEN}`;
-      const trustTok = localStorage.getItem("eclipse_trusted_device") || localStorage.getItem("lumina_trusted_device") || TRUSTED_DEVICE_TOKEN;
+      const trustTok = localStorage.getItem("eclipse_trusted_device") || TRUSTED_DEVICE_TOKEN;
       if (trustTok) headers["X-Trusted-Device"] = trustTok;
       if (options.body && !(options.body instanceof FormData)) {
         headers["Content-Type"] = "application/json";
@@ -4094,7 +4093,7 @@
       const errEl = document.getElementById("loginError");
       errEl.classList.add("hidden");
       try {
-        const trustTok = localStorage.getItem("eclipse_trusted_device") || localStorage.getItem("lumina_trusted_device") || TRUSTED_DEVICE_TOKEN;
+        const trustTok = localStorage.getItem("eclipse_trusted_device") || TRUSTED_DEVICE_TOKEN;
         const headers = {
           "Content-Type": "application/json",
           "ngrok-skip-browser-warning": "true"
@@ -4116,7 +4115,6 @@
         }
         AUTH_TOKEN = data.token;
         localStorage.setItem("eclipse_token", AUTH_TOKEN);
-        localStorage.setItem("lumina_token", AUTH_TOKEN);
         if (data.trusted_device_token) {
           TRUSTED_DEVICE_TOKEN = data.trusted_device_token;
           localStorage.setItem("eclipse_trusted_device", data.trusted_device_token);
@@ -4134,7 +4132,6 @@
         await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
       } catch (e) {}
       localStorage.removeItem("eclipse_token");
-      localStorage.removeItem("lumina_token");
       location.reload();
     }
 
@@ -8587,7 +8584,7 @@
               xhr.open("POST", `/api/fs/upload/chunk?${qParams.toString()}`);
               xhr.setRequestHeader("ngrok-skip-browser-warning", "true");
               if (AUTH_TOKEN) xhr.setRequestHeader("Authorization", `Bearer ${AUTH_TOKEN}`);
-              const trustTok = localStorage.getItem("lumina_trusted_device") || TRUSTED_DEVICE_TOKEN;
+              const trustTok = localStorage.getItem("eclipse_trusted_device") || TRUSTED_DEVICE_TOKEN;
               if (trustTok) xhr.setRequestHeader("X-Trusted-Device", trustTok);
 
               const fd = new FormData();

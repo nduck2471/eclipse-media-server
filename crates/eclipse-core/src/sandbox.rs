@@ -71,8 +71,7 @@ fn resolve_under_base(base_dir: &Path, rel_path: &str, block_system_first_segmen
                 let s = seg.to_string_lossy();
                 if block_system_first_segment
                     && idx == 0
-                    && (s.eq_ignore_ascii_case(".eclipse_system")
-                        || s.eq_ignore_ascii_case(".lumina_system"))
+                    && s.eq_ignore_ascii_case(".eclipse_system")
                 {
                     return Err(SandboxError::Forbidden);
                 }
@@ -114,8 +113,7 @@ pub fn resolve_within_shared_base(
         return Err(SandboxError::Forbidden);
     }
     let sys_eclipse = canon_root.join(".eclipse_system");
-    let sys_lumina = canon_root.join(".lumina_system");
-    if resolved.starts_with(&sys_eclipse) || resolved.starts_with(&sys_lumina) {
+    if resolved.starts_with(&sys_eclipse) {
         return Err(SandboxError::Forbidden);
     }
     Ok(resolved)
@@ -162,7 +160,6 @@ mod tests {
         assert!(safe_resolve(&root, "../secret").is_err());
         assert!(safe_resolve(&root, "photos/../../secret").is_err());
         assert!(safe_resolve(&root, ".eclipse_system/eclipse.db").is_err());
-        assert!(safe_resolve(&root, ".lumina_system").is_err());
         assert!(safe_resolve(&root, "C:\\Windows").is_err());
 
         let p = safe_resolve(&root, "photos/new_img.jpg").unwrap();
