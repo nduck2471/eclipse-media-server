@@ -533,7 +533,7 @@ pub fn get_active_share_domain(
     }
 
     if mode == "cloudflare" {
-        for cand in [runtime_public_domain, runtime_share_domain] {
+        for cand in [runtime_share_domain, runtime_public_domain] {
             if cand.starts_with("https://") && cand.contains("trycloudflare.com") {
                 return cand.trim_end_matches('/').to_string();
             }
@@ -1250,6 +1250,19 @@ mod tests {
             "https://live.trycloudflare.com",
         );
         assert!(lan_share.starts_with("http://") && lan_share.ends_with(":8443"));
+
+        // Without Firebase gateway, active runtime_share_domain takes precedence over stale runtime_public_domain
+        fs::write(&env_path, "TUNNEL_MODE=cloudflare\n").unwrap();
+        assert_eq!(
+            get_active_share_domain(
+                &env_path,
+                8443,
+                "http://127.0.0.1:8443",
+                "https://active-share.trycloudflare.com",
+                "https://stale-public.trycloudflare.com",
+            ),
+            "https://active-share.trycloudflare.com"
+        );
 
         let _ = fs::remove_dir_all(&base);
     }

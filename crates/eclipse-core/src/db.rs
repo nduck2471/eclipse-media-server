@@ -45,6 +45,28 @@ impl DbPool {
                 .conn
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let runtime_keys = [
+                "runtime_share_domain",
+                "runtime_admin_domain",
+                "runtime_public_domain",
+            ];
+            let preserved: Vec<(&str, String)> = runtime_keys
+                .iter()
+                .map(|&key| {
+                    let val = get_setting(&conn_guard, key, "");
+                    (key, val.trim().to_string())
+                })
+                .collect();
+            for (key, val) in preserved {
+                if !val.is_empty() {
+                    set_setting(&new_conn, key, &val)?;
+                } else {
+                    new_conn.execute(
+                        "DELETE FROM settings WHERE key = ?1 AND value LIKE '%trycloudflare.com%'",
+                        params![key],
+                    )?;
+                }
+            }
             *conn_guard = new_conn;
         }
         let mut path_guard = self
@@ -785,6 +807,81 @@ mod tests {
             .with_conn(|conn| conn.query_row("SELECT COUNT(*) FROM tags", [], |r| r.get(0)))
             .unwrap();
         assert_eq!(count_b, 0, "Host A tags must not leak into Host B database");
+
+        drop(pool);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_db_pool_switch_database_carries_runtime_domains_and_clears_stale_trycloudflare() {
+        let tmp = std::env::temp_dir().join(format!("eclipse_db_switch_dom_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let db_a = tmp.join("host_a/.eclipse_system/eclipse.db");
+        let db_b = tmp.join("host_b/.eclipse_system/eclipse.db");
+        let db_c = tmp.join("host_c/.eclipse_system/eclipse.db");
+
+        // Pre-seed host_b with stale trycloudflare.com domains
+        init_db(&db_b).unwrap();
+        {
+            let conn_b = Connection::open(&db_b).unwrap();
+            set_setting(&conn_b, "runtime_share_domain", "https://stale-share.trycloudflare.com").unwrap();
+            set_setting(&conn_b, "runtime_admin_domain", "https://stale-admin.trycloudflare.com").unwrap();
+            set_setting(&conn_b, "runtime_public_domain", "https://stale-public.trycloudflare.com").unwrap();
+        }
+
+        // Pre-seed host_c with stale trycloudflare.com domains and a custom runtime_public_domain
+        init_db(&db_c).unwrap();
+        {
+            let conn_c = Connection::open(&db_c).unwrap();
+            set_setting(&conn_c, "runtime_share_domain", "https://old-share.trycloudflare.com").unwrap();
+            set_setting(&conn_c, "runtime_admin_domain", "https://old-admin.trycloudflare.com").unwrap();
+            set_setting(&conn_c, "runtime_public_domain", "https://custom.example.com").unwrap();
+        }
+
+        // Start on host_a with active share & admin domains, no public domain
+        let pool = DbPool::open_and_init(&db_a).unwrap();
+        pool.with_conn(|conn| {
+            set_setting(conn, "runtime_share_domain", "https://active-share.trycloudflare.com")?;
+            set_setting(conn, "runtime_admin_domain", "https://active-admin.trycloudflare.com")?;
+            Ok(())
+        })
+        .unwrap();
+
+        // Switching to host_b carries active share/admin domains and clears stale public trycloudflare.com
+        pool.switch_database(&db_b).unwrap();
+        pool.with_conn(|conn| {
+            assert_eq!(
+                get_setting(conn, "runtime_share_domain", ""),
+                "https://active-share.trycloudflare.com"
+            );
+            assert_eq!(
+                get_setting(conn, "runtime_admin_domain", ""),
+                "https://active-admin.trycloudflare.com"
+            );
+            assert_eq!(get_setting(conn, "runtime_public_domain", ""), "");
+            Ok(())
+        })
+        .unwrap();
+
+        // Clear active runtime domains in host_b, then switch to host_c:
+        // stale trycloudflare.com values must be cleared while non-trycloudflare values remain.
+        pool.with_conn(|conn| {
+            set_setting(conn, "runtime_share_domain", "")?;
+            set_setting(conn, "runtime_admin_domain", "")?;
+            Ok(())
+        })
+        .unwrap();
+        pool.switch_database(&db_c).unwrap();
+        pool.with_conn(|conn| {
+            assert_eq!(get_setting(conn, "runtime_share_domain", ""), "");
+            assert_eq!(get_setting(conn, "runtime_admin_domain", ""), "");
+            assert_eq!(
+                get_setting(conn, "runtime_public_domain", ""),
+                "https://custom.example.com"
+            );
+            Ok(())
+        })
+        .unwrap();
 
         drop(pool);
         let _ = std::fs::remove_dir_all(&tmp);
