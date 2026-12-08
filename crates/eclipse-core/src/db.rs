@@ -430,6 +430,7 @@ pub fn sync_item_to_db(
         rel_path: rel,
         name,
         is_dir,
+        is_shortcut: false,
         media_type: mtype,
         size,
         mtime,

@@ -1713,3 +1713,237 @@ async fn test_offline_qr_svg_endpoint() {
         .unwrap();
     assert_eq!(empty_r.status(), StatusCode::BAD_REQUEST);
 }
+
+fn build_test_lnk_bytes(target: &std::path::Path) -> Vec<u8> {
+    let target_str = target.to_string_lossy();
+    let mut buf = vec![0u8; 76];
+    buf[0..4].copy_from_slice(&76u32.to_le_bytes());
+    buf[4..20].copy_from_slice(&[
+        0x01, 0x14, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x46,
+    ]);
+    // HAS_LINK_INFO (0x02)
+    buf[0x14..0x18].copy_from_slice(&0x02u32.to_le_bytes());
+
+    let li_header_size: u32 = 0x24;
+    let ansi_bytes = b"C:\\fallback\0".to_vec();
+    let mut utf16_bytes = Vec::new();
+    for u in target_str.encode_utf16() {
+        utf16_bytes.extend_from_slice(&u.to_le_bytes());
+    }
+    utf16_bytes.extend_from_slice(&0u16.to_le_bytes());
+
+    let local_base_path_off: u32 = li_header_size;
+    let local_base_path_unicode_off: u32 = li_header_size + ansi_bytes.len() as u32;
+    let link_info_size: u32 = local_base_path_unicode_off + utf16_bytes.len() as u32;
+
+    buf.extend_from_slice(&link_info_size.to_le_bytes());
+    buf.extend_from_slice(&li_header_size.to_le_bytes());
+    buf.extend_from_slice(&1u32.to_le_bytes()); // VOLUME_ID_AND_LOCAL_BASE_PATH
+    buf.extend_from_slice(&0u32.to_le_bytes());
+    buf.extend_from_slice(&local_base_path_off.to_le_bytes());
+    buf.extend_from_slice(&0u32.to_le_bytes());
+    buf.extend_from_slice(&0u32.to_le_bytes());
+    buf.extend_from_slice(&local_base_path_unicode_off.to_le_bytes());
+    buf.extend_from_slice(&0u32.to_le_bytes());
+    buf.extend_from_slice(&ansi_bytes);
+    buf.extend_from_slice(&utf16_bytes);
+    buf
+}
+
+#[tokio::test]
+async fn test_windows_lnk_shortcut_list_tree_and_media_stream() {
+    let fx = TempFixture::new("lnk_shortcut");
+    let (_state, app) = setup_app(&fx, "");
+    let token = login_token(&app).await;
+
+    // External folder outside ECLIPSE_ROOT
+    let ext_movies = fx.base().join("ext_movies");
+    let ext_action = ext_movies.join("Action");
+    fs::create_dir_all(&ext_action).unwrap();
+
+    let clip_payload = b"external-lnk-jpg-payload-987654321";
+    fs::write(ext_movies.join("clip.jpg"), clip_payload).unwrap();
+    fs::write(
+        ext_movies.join("sub.srt"),
+        "1\r\n00:00:00,500 --> 00:00:02,000\r\nShortcut Sub\r\n",
+    )
+    .unwrap();
+
+    // Real PNG inside Action subfolder
+    let img = DynamicImage::ImageRgb8(ImageBuffer::from_fn(32, 32, |x, y| {
+        Rgb([(x * 5) as u8, (y * 5) as u8, 200])
+    }));
+    let mut png_bytes = Vec::new();
+    img.write_to(&mut Cursor::new(&mut png_bytes), ImageFormat::Png)
+        .unwrap();
+    fs::write(ext_action.join("poster.png"), &png_bytes).unwrap();
+
+    // Create .lnk files inside fx.root
+    fs::write(fx.root.join("Movies.lnk"), build_test_lnk_bytes(&ext_movies)).unwrap();
+    fs::write(
+        fx.root.join("DirectClip.lnk"),
+        build_test_lnk_bytes(&ext_movies.join("clip.jpg")),
+    )
+    .unwrap();
+    fs::write(
+        fx.root.join("Broken.lnk"),
+        build_test_lnk_bytes(&fx.base().join("does_not_exist_target")),
+    )
+    .unwrap();
+
+    // 1. Root listing shows Movies (dir shortcut), DirectClip (image shortcut), Broken.lnk (broken file)
+    let list_root_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/list?path=")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(list_root_r.status(), StatusCode::OK);
+    let list_root_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(list_root_r.into_body(), 1024 * 128)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let items = list_root_j["items"].as_array().unwrap();
+
+    let movies = items.iter().find(|i| i["rel_path"] == "Movies.lnk").unwrap();
+    assert_eq!(movies["name"], "Movies");
+    assert_eq!(movies["is_dir"], true);
+    assert_eq!(movies["is_shortcut"], true);
+    assert_eq!(movies["media_type"], "dir");
+    assert_eq!(movies["item_count"], 3);
+    let previews = movies["preview_thumbs"].as_array().unwrap();
+    assert!(previews.iter().any(|p| p == "Movies.lnk/clip.jpg"));
+
+    let direct = items
+        .iter()
+        .find(|i| i["rel_path"] == "DirectClip.lnk")
+        .unwrap();
+    assert_eq!(direct["name"], "DirectClip");
+    assert_eq!(direct["is_dir"], false);
+    assert_eq!(direct["is_shortcut"], true);
+    assert_eq!(direct["media_type"], "image");
+    assert_eq!(direct["size"], clip_payload.len() as u64);
+
+    let broken = items.iter().find(|i| i["rel_path"] == "Broken.lnk").unwrap();
+    assert_eq!(broken["name"], "Broken.lnk");
+    assert_eq!(broken["is_dir"], false);
+    assert_eq!(broken["is_shortcut"], true);
+    assert_eq!(broken["media_type"], "file");
+
+    // 2. Navigate inside Movies.lnk/Action preserves breadcrumb current_path
+    let list_sub_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/list?path=Movies.lnk/Action")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(list_sub_r.status(), StatusCode::OK);
+    let list_sub_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(list_sub_r.into_body(), 1024 * 64)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(list_sub_j["current_path"], "Movies.lnk/Action");
+    let sub_items = list_sub_j["items"].as_array().unwrap();
+    assert_eq!(sub_items.len(), 1);
+    assert_eq!(sub_items[0]["rel_path"], "Movies.lnk/Action/poster.png");
+    assert_eq!(sub_items[0]["is_shortcut"], false);
+
+    // 3. Tree scan includes Movies.lnk and Movies.lnk/Action
+    let tree_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/tree")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(tree_r.status(), StatusCode::OK);
+    let tree_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(tree_r.into_body(), 1024 * 64)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let folders = tree_j["folders"].as_array().unwrap();
+    assert!(folders
+        .iter()
+        .any(|f| f["rel_path"] == "Movies.lnk" && f["name"] == "Movies"));
+    assert!(folders
+        .iter()
+        .any(|f| f["rel_path"] == "Movies.lnk/Action" && f["name"] == "Action"));
+
+    // 4. Stream via nested .lnk path and direct .lnk shortcut
+    for stream_uri in [
+        "/api/media/stream?path=Movies.lnk/clip.jpg",
+        "/api/media/stream?path=DirectClip.lnk",
+    ] {
+        let stream_r = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(stream_uri)
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(stream_r.status(), StatusCode::OK, "stream failed for {stream_uri}");
+        let bytes = axum::body::to_bytes(stream_r.into_body(), 1024 * 64)
+            .await
+            .unwrap();
+        assert_eq!(bytes.as_ref(), clip_payload);
+    }
+
+    // 5. Thumbnail and subtitle through .lnk folder
+    let thumb_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/media/thumb?path=Movies.lnk/Action/poster.png")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(thumb_r.status(), StatusCode::OK);
+
+    let sub_r = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/media/subtitle?path=Movies.lnk/sub.srt")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sub_r.status(), StatusCode::OK);
+    let sub_body = String::from_utf8(
+        axum::body::to_bytes(sub_r.into_body(), 1024 * 16)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(sub_body.contains("Shortcut Sub"));
+}

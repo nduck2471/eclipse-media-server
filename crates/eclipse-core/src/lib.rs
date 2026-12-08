@@ -6,4 +6,5 @@ pub mod firebase_gateway;
 pub mod models;
 pub mod sandbox;
 pub mod security;
+pub mod shortcut;
 pub mod updater;

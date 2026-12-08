@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 use thiserror::Error;
 
@@ -98,6 +99,96 @@ pub fn safe_resolve(root_dir: &Path, rel_path: &str) -> Result<PathBuf, SandboxE
     resolve_under_base(root_dir, rel_path, true)
 }
 
+/// Resolves an admin relative path, following Windows `.lnk` shortcuts (up to depth 4) while still
+/// rejecting path traversal, `.eclipse_system` access, broken shortcuts, and shortcut cycles.
+pub fn safe_resolve_admin(root_dir: &Path, rel_path: &str) -> Result<PathBuf, SandboxError> {
+    const MAX_SHORTCUT_DEPTH: usize = 4;
+
+    let decoded = decode_rel_repeated(rel_path)?;
+    let clean = decoded.replace('\\', "/");
+    let trimmed = clean.trim_start_matches('/').trim_end_matches('/');
+
+    let canon_root = std::fs::canonicalize(root_dir)
+        .map(|p| strip_win_verbatim(&p))
+        .unwrap_or_else(|_| strip_win_verbatim(root_dir));
+
+    if trimmed.is_empty() {
+        return Ok(canon_root);
+    }
+
+    let mut segments: Vec<std::ffi::OsString> = Vec::new();
+    for comp in Path::new(trimmed).components() {
+        match comp {
+            Component::Normal(seg) => {
+                let s = seg.to_string_lossy();
+                if segments.is_empty() && s.eq_ignore_ascii_case(".eclipse_system") {
+                    return Err(SandboxError::Forbidden);
+                }
+                segments.push(seg.to_os_string());
+            }
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(SandboxError::Forbidden);
+            }
+        }
+    }
+
+    if segments.is_empty() {
+        return Ok(canon_root);
+    }
+
+    let sys_eclipse = canon_root.join(".eclipse_system");
+    let mut current = canon_root;
+    let mut shortcut_depth: usize = 0;
+    let mut visited_lnks: HashSet<PathBuf> = HashSet::new();
+
+    for seg in segments {
+        current.push(seg);
+
+        if let Some(canon_cur) = canonicalize_with_nonexistent_tail(&current) {
+            if canon_cur.starts_with(&sys_eclipse) {
+                return Err(SandboxError::Forbidden);
+            }
+        }
+
+        while current.is_file()
+            && crate::shortcut::is_lnk_name(
+                &current.file_name().unwrap_or_default().to_string_lossy(),
+            )
+        {
+            if shortcut_depth >= MAX_SHORTCUT_DEPTH {
+                return Err(SandboxError::Forbidden);
+            }
+            let canon_lnk = std::fs::canonicalize(&current)
+                .map(|p| strip_win_verbatim(&p))
+                .map_err(|_| SandboxError::Forbidden)?;
+            if !visited_lnks.insert(canon_lnk.clone()) {
+                return Err(SandboxError::Forbidden);
+            }
+            shortcut_depth += 1;
+
+            let raw_target =
+                crate::shortcut::parse_lnk_target(&canon_lnk).ok_or(SandboxError::Forbidden)?;
+            if !raw_target.exists() {
+                return Err(SandboxError::Forbidden);
+            }
+            let canon_target = std::fs::canonicalize(&raw_target)
+                .map(|p| strip_win_verbatim(&p))
+                .map_err(|_| SandboxError::Forbidden)?;
+            if canon_target.starts_with(&sys_eclipse) {
+                return Err(SandboxError::Forbidden);
+            }
+            current = canon_target;
+        }
+    }
+
+    let final_path = canonicalize_with_nonexistent_tail(&current).ok_or(SandboxError::Forbidden)?;
+    if final_path.starts_with(&sys_eclipse) {
+        return Err(SandboxError::Forbidden);
+    }
+    Ok(final_path)
+}
+
 /// Resolves `sub_rel` strictly within a shared base path inside `root_dir`, preventing escapes outside the shared folder/file.
 pub fn resolve_within_shared_base(
     root_dir: &Path,
@@ -188,5 +279,87 @@ mod tests {
         assert!(resolve_within_shared_base(&root, ".eclipse_system", "eclipse.db").is_err());
 
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    fn make_unicode_lnk_bytes(target: &Path) -> Vec<u8> {
+        let target_str = strip_win_verbatim(target).to_string_lossy().into_owned();
+        let mut buf = vec![0u8; 76];
+        buf[0..4].copy_from_slice(&76u32.to_le_bytes());
+        buf[0x14..0x18].copy_from_slice(&0x02u32.to_le_bytes()); // HasLinkInfo
+
+        let li_header_size: u32 = 0x24;
+        let mut utf16_bytes = Vec::new();
+        for u in target_str.encode_utf16() {
+            utf16_bytes.extend_from_slice(&u.to_le_bytes());
+        }
+        utf16_bytes.extend_from_slice(&0u16.to_le_bytes());
+
+        let link_info_size: u32 = li_header_size + utf16_bytes.len() as u32;
+        buf.extend_from_slice(&link_info_size.to_le_bytes());
+        buf.extend_from_slice(&li_header_size.to_le_bytes());
+        buf.extend_from_slice(&1u32.to_le_bytes()); // VolumeIDAndLocalBasePath
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        buf.extend_from_slice(&li_header_size.to_le_bytes()); // LocalBasePathOffsetUnicode
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        buf.extend_from_slice(&utf16_bytes);
+        buf
+    }
+
+    #[test]
+    fn test_safe_resolve_admin_follows_lnk_and_blocks_cycles_and_traversal() {
+        let base = std::env::temp_dir().join(format!("eclipse_admin_sandbox_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root_raw = base.join("root");
+        let ext_raw = base.join("external_media");
+        std::fs::create_dir_all(root_raw.join(".eclipse_system")).unwrap();
+        std::fs::create_dir_all(ext_raw.join("sub")).unwrap();
+        std::fs::write(ext_raw.join("sub").join("video.mp4"), b"dummy").unwrap();
+
+        let root = strip_win_verbatim(&std::fs::canonicalize(&root_raw).unwrap());
+        let ext = strip_win_verbatim(&std::fs::canonicalize(&ext_raw).unwrap());
+
+        // Shortcut pointing to external temp folder
+        let ext_lnk = root.join("ext_link.lnk");
+        std::fs::write(&ext_lnk, make_unicode_lnk_bytes(&ext)).unwrap();
+
+        // Admin resolves through .lnk to external folder and subpath
+        let resolved_dir = safe_resolve_admin(&root, "ext_link.lnk").unwrap();
+        assert_eq!(resolved_dir, ext);
+
+        let resolved_file = safe_resolve_admin(&root, "ext_link.lnk/sub/video.mp4").unwrap();
+        assert_eq!(resolved_file, ext.join("sub").join("video.mp4"));
+
+        // Non-existent tail inside resolved external folder also resolves cleanly
+        let resolved_future = safe_resolve_admin(&root, "ext_link.lnk/sub/new_clip.mp4").unwrap();
+        assert_eq!(resolved_future, ext.join("sub").join("new_clip.mp4"));
+
+        // Public safe_resolve stays strict and never resolves .lnk outside root
+        let public_res = safe_resolve(&root, "ext_link.lnk/sub/video.mp4").unwrap();
+        assert!(public_res.starts_with(&root));
+        assert_ne!(public_res, ext.join("sub").join("video.mp4"));
+
+        // Cycle detection: a.lnk -> b.lnk -> a.lnk
+        let a_lnk = root.join("a.lnk");
+        let b_lnk = root.join("b.lnk");
+        std::fs::write(&a_lnk, make_unicode_lnk_bytes(&b_lnk)).unwrap();
+        std::fs::write(&b_lnk, make_unicode_lnk_bytes(&a_lnk)).unwrap();
+        assert!(safe_resolve_admin(&root, "a.lnk").is_err());
+
+        // Traversal & system dir blocking
+        assert!(safe_resolve_admin(&root, "../external_media").is_err());
+        assert!(safe_resolve_admin(&root, "ext_link.lnk/../../external_media").is_err());
+        assert!(safe_resolve_admin(&root, "%2e%2e/external_media").is_err());
+        assert!(safe_resolve_admin(&root, ".eclipse_system/eclipse.db").is_err());
+        assert!(safe_resolve_admin(&root, "bad\0path").is_err());
+
+        // Shortcut targeting .eclipse_system is blocked
+        let sys_lnk = root.join("sys.lnk");
+        std::fs::write(&sys_lnk, make_unicode_lnk_bytes(&root.join(".eclipse_system"))).unwrap();
+        assert!(safe_resolve_admin(&root, "sys.lnk").is_err());
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

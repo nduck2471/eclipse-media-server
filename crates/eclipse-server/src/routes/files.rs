@@ -24,9 +24,9 @@ use eclipse_core::models::{
     DeleteReq, FileItem, FileTagAssignReq, FileTagBatchActionReq, MkdirReq, MoveReq, RenameReq,
     TagCreateReq, TagDto, TagUpdateReq, TagWithCountDto, TrashItemDto, TreeNodeDto,
 };
-use eclipse_core::sandbox::{safe_resolve, to_rel_path};
+use eclipse_core::sandbox::{safe_resolve, safe_resolve_admin, to_rel_path};
 use eclipse_core::security::now_secs;
-use eclipse_media::get_folder_previews;
+use eclipse_media::{get_folder_previews, get_folder_previews_with_rel};
 
 use crate::middleware::RequireAuth;
 use crate::state::AppState;
@@ -192,6 +192,7 @@ fn hydrate_db_file_rows(
             rel_path: r.rel_path,
             name: r.name,
             is_dir: r.is_dir,
+            is_shortcut: false,
             media_type: r.media_type,
             size: r.size,
             mtime: r.mtime,
@@ -221,19 +222,27 @@ pub async fn fs_list(
     let cfg = read_cfg(&state)?;
     let root_dir = cfg.root_dir;
 
-    let target_dir =
-        safe_resolve(&root_dir, &query.path).map_err(|e| err_resp(StatusCode::FORBIDDEN, e.to_string()))?;
+    let target_dir = safe_resolve_admin(&root_dir, &query.path)
+        .map_err(|e| err_resp(StatusCode::FORBIDDEN, e.to_string()))?;
 
     if !target_dir.exists() || !target_dir.is_dir() {
         return Err(err_resp(StatusCode::NOT_FOUND, "Thư mục không tồn tại"));
     }
 
-    let current_path = to_rel_path(&root_dir, &target_dir).unwrap_or_default();
+    let current_path = query
+        .path
+        .trim()
+        .replace('\\', "/")
+        .split('/')
+        .filter(|s| !s.is_empty() && *s != ".")
+        .collect::<Vec<_>>()
+        .join("/");
 
     struct RawEntry {
         rel: String,
         name: String,
         is_dir: bool,
+        is_shortcut: bool,
         media_type: String,
         size: u64,
         mtime: f64,
@@ -253,22 +262,97 @@ pub async fn fs_list(
         let Ok(meta) = entry.metadata() else {
             continue;
         };
-        let is_dir = meta.is_dir();
-        let size = if is_dir { 0 } else { meta.len() };
-        let mtime = meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
         let entry_path = entry.path();
-        let rel = to_rel_path(&root_dir, &entry_path).unwrap_or_else(|_| name.clone());
-        let media_type = get_media_type_by_name(&name, is_dir).to_string();
-        let (preview_thumbs, item_count) = if is_dir {
-            get_folder_previews(&root_dir, &entry_path, 4)
+        let rel = if current_path.is_empty() {
+            name.clone()
         } else {
-            (Vec::new(), 0)
+            format!("{current_path}/{name}")
         };
+
+        let (display_name, is_dir, is_shortcut, media_type, size, mtime, preview_thumbs, item_count) =
+            if !meta.is_dir() && eclipse_core::shortcut::is_lnk_name(&name) {
+                if let Some(t_path) = eclipse_core::shortcut::parse_lnk_target(&entry_path) {
+                    if let Ok(t_meta) = fs::metadata(&t_path) {
+                        let is_dir = t_meta.is_dir();
+                        let size = if is_dir { 0 } else { t_meta.len() };
+                        let mtime = t_meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
+                        let display_name =
+                            eclipse_core::shortcut::strip_lnk_ext(&name).to_string();
+                        let target_name = t_path
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or(&display_name);
+                        let media_type = get_media_type_by_name(target_name, is_dir).to_string();
+                        let (preview_thumbs, item_count) = if is_dir {
+                            get_folder_previews_with_rel(&rel, &t_path, 4)
+                        } else {
+                            (Vec::new(), 0)
+                        };
+                        (
+                            display_name,
+                            is_dir,
+                            true,
+                            media_type,
+                            size,
+                            mtime,
+                            preview_thumbs,
+                            item_count,
+                        )
+                    } else {
+                        let size = meta.len();
+                        let mtime = meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
+                        (
+                            name,
+                            false,
+                            true,
+                            "file".to_string(),
+                            size,
+                            mtime,
+                            Vec::new(),
+                            0,
+                        )
+                    }
+                } else {
+                    let size = meta.len();
+                    let mtime = meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
+                    (
+                        name,
+                        false,
+                        true,
+                        "file".to_string(),
+                        size,
+                        mtime,
+                        Vec::new(),
+                        0,
+                    )
+                }
+            } else {
+                let is_dir = meta.is_dir();
+                let size = if is_dir { 0 } else { meta.len() };
+                let mtime = meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
+                let media_type = get_media_type_by_name(&name, is_dir).to_string();
+                let (preview_thumbs, item_count) = if is_dir {
+                    get_folder_previews_with_rel(&rel, &entry_path, 4)
+                } else {
+                    (Vec::new(), 0)
+                };
+                (
+                    name,
+                    is_dir,
+                    false,
+                    media_type,
+                    size,
+                    mtime,
+                    preview_thumbs,
+                    item_count,
+                )
+            };
 
         raw_entries.push(RawEntry {
             rel,
-            name,
+            name: display_name,
             is_dir,
+            is_shortcut,
             media_type,
             size,
             mtime,
@@ -312,6 +396,7 @@ pub async fn fs_list(
                 rel_path: e.rel,
                 name: e.name,
                 is_dir: e.is_dir,
+                is_shortcut: e.is_shortcut,
                 media_type: e.media_type,
                 size: e.size,
                 mtime: e.mtime,
@@ -496,7 +581,7 @@ fn scan_tree_recursive(
     let Ok(rd) = fs::read_dir(parent_path) else {
         return;
     };
-    let mut subdirs: Vec<String> = Vec::new();
+    let mut subdirs: Vec<(String, String, PathBuf)> = Vec::new();
     for entry in rd.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with('.') || name.starts_with('$') {
@@ -507,26 +592,35 @@ fn scan_tree_recursive(
         }
         if let Ok(ft) = entry.file_type() {
             if ft.is_dir() && !ft.is_symlink() {
-                subdirs.push(name);
+                subdirs.push((name.clone(), name, entry.path()));
+            } else if !ft.is_dir() && eclipse_core::shortcut::is_lnk_name(&name) {
+                if let Some(t_path) = eclipse_core::shortcut::parse_lnk_target(&entry.path()) {
+                    if t_path.is_dir() {
+                        let display = eclipse_core::shortcut::strip_lnk_ext(&name).to_string();
+                        if !IGNORE_SCAN_DIRS.contains(&display.to_ascii_lowercase().as_str()) {
+                            subdirs.push((display, name, t_path));
+                        }
+                    }
+                }
             }
         }
     }
-    subdirs.sort_by_key(|s| s.to_ascii_lowercase());
-    for d in subdirs {
+    subdirs.sort_by_key(|(display, _, _)| display.to_ascii_lowercase());
+    for (display, rel_seg, next_path) in subdirs {
         if folders.len() >= 300 {
             break;
         }
         let child_rel = if current_rel.is_empty() {
-            d.clone()
+            rel_seg
         } else {
-            format!("{current_rel}/{d}")
+            format!("{current_rel}/{rel_seg}")
         };
         folders.push(TreeNodeDto {
             rel_path: child_rel.clone(),
-            name: d.clone(),
+            name: display,
             depth,
         });
-        scan_tree_recursive(&parent_path.join(&d), &child_rel, depth + 1, folders);
+        scan_tree_recursive(&next_path, &child_rel, depth + 1, folders);
     }
 }
 

@@ -18,7 +18,7 @@ use serde_json::json;
 use tokio_util::io::ReaderStream;
 
 use eclipse_core::config::get_media_type_by_name;
-use eclipse_core::sandbox::safe_resolve;
+use eclipse_core::sandbox::safe_resolve_admin;
 use eclipse_media::{
     ensure_hls_stream, ensure_thumbnail_blob, get_clean_mime, open_range_file_stream,
     parse_byte_range, spawn_ffmpeg_transcode_in, subtitle_to_vtt,
@@ -55,7 +55,7 @@ pub async fn get_thumbnail(
         }
     };
 
-    let target = match safe_resolve(&cfg.root_dir, &query.path) {
+    let target = match safe_resolve_admin(&cfg.root_dir, &query.path) {
         Ok(p) => p,
         Err(e) => {
             return (StatusCode::FORBIDDEN, Json(json!({ "detail": e.to_string() }))).into_response()
@@ -236,7 +236,7 @@ pub async fn stream_media(
         }
     };
 
-    let target = match safe_resolve(&cfg.root_dir, &query.path) {
+    let target = match safe_resolve_admin(&cfg.root_dir, &query.path) {
         Ok(p) => p,
         Err(e) => {
             return (StatusCode::FORBIDDEN, Json(json!({ "detail": e.to_string() }))).into_response()
@@ -321,7 +321,7 @@ pub async fn get_subtitle(
         }
     };
 
-    let target = match safe_resolve(&cfg.root_dir, &query.path) {
+    let target = match safe_resolve_admin(&cfg.root_dir, &query.path) {
         Ok(p) => p,
         Err(e) => {
             return (StatusCode::FORBIDDEN, Json(json!({ "detail": e.to_string() }))).into_response()
@@ -400,7 +400,7 @@ pub async fn hls_playlist(
         }
     };
 
-    let target = match safe_resolve(&cfg.root_dir, &query.path) {
+    let target = match safe_resolve_admin(&cfg.root_dir, &query.path) {
         Ok(p) => p,
         Err(e) => {
             return (StatusCode::FORBIDDEN, Json(json!({ "detail": e.to_string() }))).into_response()

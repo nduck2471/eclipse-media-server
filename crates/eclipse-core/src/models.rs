@@ -20,6 +20,8 @@ pub struct FileItem {
     pub rel_path: String,
     pub name: String,
     pub is_dir: bool,
+    #[serde(default)]
+    pub is_shortcut: bool,
     pub media_type: String,
     pub size: u64,
     pub mtime: f64,

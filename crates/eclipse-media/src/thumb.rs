@@ -420,20 +420,19 @@ pub fn strip_image_metadata_bytes(target: &Path) -> Result<(Vec<u8>, &'static st
     }
 }
 
-/// Scans a folder for non-dot entries, returning `(preview_rel_paths, total_non_dot_items)`.
-pub fn get_folder_previews(
-    root_dir: &Path,
+/// Scans a folder for non-dot entries using an explicit relative folder prefix,
+/// returning `(preview_rel_paths, total_non_dot_items)`.
+pub fn get_folder_previews_with_rel(
+    rel_folder: &str,
     folder_path: &Path,
     max_thumbs: usize,
 ) -> (Vec<String>, usize) {
-    let rel_folder = to_rel_path(root_dir, folder_path)
-        .unwrap_or_else(|_| folder_path.to_string_lossy().into_owned());
     let dir_mtime = fs::metadata(folder_path)
         .and_then(|m| m.modified())
         .map(system_time_to_f64)
         .unwrap_or(0.0);
 
-    let cache_key = format!("{rel_folder}\0{max_thumbs}");
+    let cache_key = format!("{rel_folder}\0{}\0{max_thumbs}", folder_path.to_string_lossy());
     if let Ok(guard) = folder_preview_cache().lock() {
         if let Some((cached_mtime, cached_previews, cached_total)) = guard.get(&cache_key) {
             if (cached_mtime - dir_mtime).abs() < 0.01 {
@@ -482,6 +481,17 @@ pub fn get_folder_previews(
     }
 
     (previews, total_items)
+}
+
+/// Scans a folder for non-dot entries, returning `(preview_rel_paths, total_non_dot_items)`.
+pub fn get_folder_previews(
+    root_dir: &Path,
+    folder_path: &Path,
+    max_thumbs: usize,
+) -> (Vec<String>, usize) {
+    let rel_folder = to_rel_path(root_dir, folder_path)
+        .unwrap_or_else(|_| folder_path.to_string_lossy().into_owned());
+    get_folder_previews_with_rel(&rel_folder, folder_path, max_thumbs)
 }
 
 #[cfg(test)]
