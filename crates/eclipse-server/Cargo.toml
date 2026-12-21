@@ -27,6 +27,7 @@ bytes.workspace = true
 image.workspace = true
 reqwest.workspace = true
 qrcode.workspace = true
+notify = "6"
 
 [dev-dependencies]
 zip.workspace = true

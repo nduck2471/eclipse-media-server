@@ -3,6 +3,7 @@
 pub mod config;
 pub mod db;
 pub mod firebase_gateway;
+pub mod index;
 pub mod models;
 pub mod sandbox;
 pub mod security;

@@ -6,8 +6,12 @@ use std::time::Duration;
 use chrono::Local;
 use eclipse_core::config::AppConfig;
 use eclipse_core::db::DbPool;
+use eclipse_core::index::{IndexedEntry, NameIndex};
+use eclipse_core::models::FileItem;
 use eclipse_core::security::{now_secs, SecurityState};
 use eclipse_media::ThumbnailStore;
+
+use crate::watcher::FsWatcherManager;
 
 const MAX_LOG_ENTRIES: usize = 500;
 
@@ -22,11 +26,13 @@ pub struct AppState {
     pub geo_vn_cache: Arc<Mutex<HashMap<String, bool>>>,
     pub geo_loc_cache: Arc<Mutex<HashMap<String, String>>>,
     pub http_client: reqwest::Client,
+    pub name_index: Arc<RwLock<NameIndex>>,
+    pub watcher: Arc<FsWatcherManager>,
 }
 
 impl AppState {
     pub fn from_config(cfg: AppConfig) -> Result<Self, rusqlite::Error> {
-        let db = DbPool::open_and_init(&cfg.db_path)?;
+        let db = Arc::new(DbPool::open_and_init(&cfg.db_path)?);
         let thumb_store = ThumbnailStore::new(&cfg.system_dir).map_err(|msg| {
             rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(1), Some(msg))
         })?;
@@ -49,6 +55,19 @@ impl AppState {
             .unwrap_or_default();
         security.load_bans_from_list(active_bans);
 
+        let name_index = Arc::new(RwLock::new(NameIndex::new()));
+        let _ = db.with_conn(|conn| {
+            if let Ok(mut idx) = name_index.write() {
+                let _ = idx.rebuild_from_db(conn);
+            }
+            Ok(())
+        });
+
+        let watcher = Arc::new(FsWatcherManager::new(db.clone(), name_index.clone()));
+        if cfg.root_dir.is_dir() {
+            watcher.watch_root(cfg.root_dir.clone());
+        }
+
         let http_client = reqwest::Client::builder()
             .timeout(Duration::from_millis(1800))
             .user_agent("EclipseMediaServer/1.0")
@@ -57,7 +76,7 @@ impl AppState {
 
         Ok(Self {
             config: Arc::new(RwLock::new(cfg)),
-            db: Arc::new(db),
+            db,
             security: Arc::new(security),
             thumb_store: Arc::new(thumb_store),
             logs: Arc::new(Mutex::new(VecDeque::with_capacity(MAX_LOG_ENTRIES))),
@@ -65,7 +84,33 @@ impl AppState {
             geo_vn_cache: Arc::new(Mutex::new(HashMap::new())),
             geo_loc_cache: Arc::new(Mutex::new(HashMap::new())),
             http_client,
+            name_index,
+            watcher,
         })
+    }
+
+    pub fn index_upsert_item(&self, item: &FileItem) {
+        if let Ok(mut idx) = self.name_index.write() {
+            idx.upsert(IndexedEntry::from_file_item(item));
+        }
+    }
+
+    pub fn index_rename_prefix(&self, old_rel: &str, new_rel: &str, new_name: &str) {
+        if let Ok(mut idx) = self.name_index.write() {
+            idx.rename_prefix(old_rel, new_rel, new_name);
+        }
+    }
+
+    pub fn index_remove_prefix(&self, rel_path: &str) {
+        if let Ok(mut idx) = self.name_index.write() {
+            idx.remove_prefix(rel_path);
+        }
+    }
+
+    pub fn index_rebuild_from_conn(&self, conn: &rusqlite::Connection) {
+        if let Ok(mut idx) = self.name_index.write() {
+            let _ = idx.rebuild_from_db(conn);
+        }
     }
 
     pub fn push_log(&self, msg: &str) {

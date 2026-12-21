@@ -321,7 +321,32 @@ const ECLIPSE_TRANSLATIONS = {
     video_muted: "Đã tắt âm",
     video_unmuted: "Đã bật âm",
     video_speed: "Tốc độ: {speed}x",
-    video_shortcut_hint: "Phím tắt: K/Space: Phát/Dừng • J/←: -10s • L/→: +10s • M: Âm thanh • F: Toàn màn hình"
+    video_shortcut_hint: "Phím tắt: K/Space: Phát/Dừng • J/←: -10s • L/→: +10s • M: Âm thanh • F: Toàn màn hình",
+
+    // Pinned Folders, HyperSearch (Ctrl+K), Storage Card & Multi-Tab
+    pinned_title: "Đã ghim",
+    pinned_empty: "Chưa có thư mục ghim",
+    pin_folder: "Ghim lên Truy cập nhanh",
+    unpin_folder: "Bỏ ghim",
+    pinned_added: "Đã ghim lên Truy cập nhanh",
+    pinned_removed: "Đã bỏ ghim thư mục",
+    pinned_missing: "Không tồn tại",
+    cmd_palette_trigger: "Tìm nhanh",
+    cmd_palette_label: "Tìm nhanh",
+    cmd_palette_placeholder: "Tìm nhanh thư mục, tệp media hoặc #tag...",
+    cmd_group_folders: "Thư mục",
+    cmd_group_files: "Tệp Media",
+    cmd_group_tags: "#Tags",
+    cmd_empty_hint: "Gõ từ khóa hoặc #tag để tìm tức thì...",
+    cmd_no_results: "Không tìm thấy kết quả phù hợp",
+    cmd_indexed_badge: "{count} mục đã lập chỉ mục",
+    cmd_footer_nav: "↑↓ Chọn • Enter Mở • Esc Đóng",
+    storage_card_title: "Dung lượng máy chủ",
+    storage_indexed_label: "Chỉ mục",
+    tab_new: "Mở tab mới",
+    tab_close: "Đóng tab",
+    tab_root_name: "Gốc",
+    tab_limit_reached: "Tối đa 6 tab thư mục"
   },
 
   en: {
@@ -610,7 +635,32 @@ const ECLIPSE_TRANSLATIONS = {
     video_muted: "Muted",
     video_unmuted: "Unmuted",
     video_speed: "Speed: {speed}x",
-    video_shortcut_hint: "Shortcuts: K/Space: Play/Pause • J/←: -10s • L/→: +10s • M: Mute • F: Fullscreen"
+    video_shortcut_hint: "Shortcuts: K/Space: Play/Pause • J/←: -10s • L/→: +10s • M: Mute • F: Fullscreen",
+
+    // Pinned Folders, HyperSearch (Ctrl+K), Storage Card & Multi-Tab
+    pinned_title: "Pinned",
+    pinned_empty: "No pinned folders",
+    pin_folder: "Pin to Quick Access",
+    unpin_folder: "Unpin",
+    pinned_added: "Pinned to Quick Access",
+    pinned_removed: "Removed from Pinned",
+    pinned_missing: "Missing",
+    cmd_palette_trigger: "Quick Find",
+    cmd_palette_label: "HyperSearch",
+    cmd_palette_placeholder: "Jump to folder, media file, or #tag...",
+    cmd_group_folders: "Folders",
+    cmd_group_files: "Media Files",
+    cmd_group_tags: "#Tags",
+    cmd_empty_hint: "Type a keyword or #tag to search instantly...",
+    cmd_no_results: "No matching results found",
+    cmd_indexed_badge: "{count} indexed",
+    cmd_footer_nav: "↑↓ Select • Enter Open • Esc Close",
+    storage_card_title: "Server Storage",
+    storage_indexed_label: "Indexed",
+    tab_new: "New tab",
+    tab_close: "Close tab",
+    tab_root_name: "Root",
+    tab_limit_reached: "Up to 6 folder tabs"
   },
 
   ja: {

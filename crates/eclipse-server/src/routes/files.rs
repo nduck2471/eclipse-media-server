@@ -3,7 +3,7 @@ use std::fs;
 use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
-use std::time::UNIX_EPOCH;
+use std::time::{Instant, UNIX_EPOCH};
 
 use axum::extract::{Multipart, Path as AxumPath, Query, State};
 use axum::http::StatusCode;
@@ -11,7 +11,7 @@ use axum::Json;
 use chrono::{DateTime, Local};
 use rand::Rng;
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 use uuid::Uuid;
@@ -19,7 +19,10 @@ use uuid::Uuid;
 use eclipse_core::config::{
     get_media_type_by_name, sanitize_filename, AppConfig, IGNORE_SCAN_DIRS, TRASH_RETENTION_DAYS,
 };
-use eclipse_core::db::{fetch_tags_map, run_full_sync, sync_item_to_db, update_db_paths_on_move};
+use eclipse_core::db::{
+    fetch_tags_map, get_setting, run_full_sync, set_setting, sync_item_to_db,
+    update_db_paths_on_move,
+};
 use eclipse_core::models::{
     DeleteReq, FileItem, FileTagAssignReq, FileTagBatchActionReq, MkdirReq, MoveReq, RenameReq,
     TagCreateReq, TagDto, TagUpdateReq, TagWithCountDto, TrashItemDto, TreeNodeDto,
@@ -208,6 +211,19 @@ fn hydrate_db_file_rows(
     Ok(items)
 }
 
+const FS_LIST_SYNC_PREVIEW_CAP: usize = 40;
+const FOLDER_PREVIEWS_MAX_PATHS: usize = 50;
+const PINNED_FOLDERS_SETTING_KEY: &str = "pinned_folders_json";
+
+fn normalize_rel_path(raw: &str) -> String {
+    raw.trim()
+        .replace('\\', "/")
+        .split('/')
+        .filter(|s| !s.is_empty() && *s != ".")
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 #[derive(Debug, Deserialize)]
 pub struct FsListQuery {
     #[serde(default)]
@@ -229,14 +245,7 @@ pub async fn fs_list(
         return Err(err_resp(StatusCode::NOT_FOUND, "Thư mục không tồn tại"));
     }
 
-    let current_path = query
-        .path
-        .trim()
-        .replace('\\', "/")
-        .split('/')
-        .filter(|s| !s.is_empty() && *s != ".")
-        .collect::<Vec<_>>()
-        .join("/");
+    let current_path = normalize_rel_path(&query.path);
 
     struct RawEntry {
         rel: String,
@@ -246,126 +255,119 @@ pub async fn fs_list(
         media_type: String,
         size: u64,
         mtime: f64,
+        preview_target: Option<PathBuf>,
         preview_thumbs: Vec<String>,
         item_count: usize,
     }
 
-    let mut raw_entries = Vec::new();
-    let rd = fs::read_dir(&target_dir)
-        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("Không thể đọc thư mục: {e}")))?;
+    let current_path_bg = current_path.clone();
+    let raw_entries = tokio::task::spawn_blocking(move || -> Result<Vec<RawEntry>, ApiErr> {
+        let mut raw_entries = Vec::new();
+        let rd = fs::read_dir(&target_dir).map_err(|e| {
+            err_resp(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Không thể đọc thư mục: {e}"),
+            )
+        })?;
 
-    for entry in rd.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
-            continue;
-        }
-        let Ok(meta) = entry.metadata() else {
-            continue;
-        };
-        let entry_path = entry.path();
-        let rel = if current_path.is_empty() {
-            name.clone()
-        } else {
-            format!("{current_path}/{name}")
-        };
+        for entry in rd.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            let entry_path = entry.path();
+            let rel = if current_path_bg.is_empty() {
+                name.clone()
+            } else {
+                format!("{current_path_bg}/{name}")
+            };
 
-        let (display_name, is_dir, is_shortcut, media_type, size, mtime, preview_thumbs, item_count) =
-            if !meta.is_dir() && eclipse_core::shortcut::is_lnk_name(&name) {
-                if let Some(t_path) = eclipse_core::shortcut::parse_lnk_target(&entry_path) {
-                    if let Ok(t_meta) = fs::metadata(&t_path) {
-                        let is_dir = t_meta.is_dir();
-                        let size = if is_dir { 0 } else { t_meta.len() };
-                        let mtime = t_meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
-                        let display_name =
-                            eclipse_core::shortcut::strip_lnk_ext(&name).to_string();
-                        let target_name = t_path
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or(&display_name);
-                        let media_type = get_media_type_by_name(target_name, is_dir).to_string();
-                        let (preview_thumbs, item_count) = if is_dir {
-                            get_folder_previews_with_rel(&rel, &t_path, 4)
+            let (display_name, is_dir, is_shortcut, media_type, size, mtime, preview_target) =
+                if !meta.is_dir() && eclipse_core::shortcut::is_lnk_name(&name) {
+                    if let Some(t_path) = eclipse_core::shortcut::parse_lnk_target(&entry_path) {
+                        if let Ok(t_meta) = fs::metadata(&t_path) {
+                            let is_dir = t_meta.is_dir();
+                            let size = if is_dir { 0 } else { t_meta.len() };
+                            let mtime = t_meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
+                            let display_name =
+                                eclipse_core::shortcut::strip_lnk_ext(&name).to_string();
+                            let target_name = t_path
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or(&display_name);
+                            let media_type = get_media_type_by_name(target_name, is_dir).to_string();
+                            let p_target = if is_dir { Some(t_path) } else { None };
+                            (
+                                display_name,
+                                is_dir,
+                                true,
+                                media_type,
+                                size,
+                                mtime,
+                                p_target,
+                            )
                         } else {
-                            (Vec::new(), 0)
-                        };
-                        (
-                            display_name,
-                            is_dir,
-                            true,
-                            media_type,
-                            size,
-                            mtime,
-                            preview_thumbs,
-                            item_count,
-                        )
+                            let size = meta.len();
+                            let mtime = meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
+                            (name, false, true, "file".to_string(), size, mtime, None)
+                        }
                     } else {
                         let size = meta.len();
                         let mtime = meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
-                        (
-                            name,
-                            false,
-                            true,
-                            "file".to_string(),
-                            size,
-                            mtime,
-                            Vec::new(),
-                            0,
-                        )
+                        (name, false, true, "file".to_string(), size, mtime, None)
                     }
                 } else {
-                    let size = meta.len();
+                    let is_dir = meta.is_dir();
+                    let size = if is_dir { 0 } else { meta.len() };
                     let mtime = meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
-                    (
-                        name,
-                        false,
-                        true,
-                        "file".to_string(),
-                        size,
-                        mtime,
-                        Vec::new(),
-                        0,
-                    )
-                }
-            } else {
-                let is_dir = meta.is_dir();
-                let size = if is_dir { 0 } else { meta.len() };
-                let mtime = meta.modified().map(system_time_to_unix_f64).unwrap_or(0.0);
-                let media_type = get_media_type_by_name(&name, is_dir).to_string();
-                let (preview_thumbs, item_count) = if is_dir {
-                    get_folder_previews_with_rel(&rel, &entry_path, 4)
-                } else {
-                    (Vec::new(), 0)
+                    let media_type = get_media_type_by_name(&name, is_dir).to_string();
+                    let p_target = if is_dir { Some(entry_path) } else { None };
+                    (name, is_dir, false, media_type, size, mtime, p_target)
                 };
-                (
-                    name,
-                    is_dir,
-                    false,
-                    media_type,
-                    size,
-                    mtime,
-                    preview_thumbs,
-                    item_count,
-                )
-            };
 
-        raw_entries.push(RawEntry {
-            rel,
-            name: display_name,
-            is_dir,
-            is_shortcut,
-            media_type,
-            size,
-            mtime,
-            preview_thumbs,
-            item_count,
+            raw_entries.push(RawEntry {
+                rel,
+                name: display_name,
+                is_dir,
+                is_shortcut,
+                media_type,
+                size,
+                mtime,
+                preview_target,
+                preview_thumbs: Vec::new(),
+                item_count: 0,
+            });
+        }
+
+        raw_entries.sort_by(|a, b| {
+            b.is_dir
+                .cmp(&a.is_dir)
+                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
         });
-    }
 
-    raw_entries.sort_by(|a, b| {
-        b.is_dir
-            .cmp(&a.is_dir)
-            .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
-    });
+        let mut dir_preview_count = 0usize;
+        for entry in &mut raw_entries {
+            if entry.is_dir {
+                if dir_preview_count < FS_LIST_SYNC_PREVIEW_CAP {
+                    if let Some(ref target_p) = entry.preview_target {
+                        let (thumbs, cnt) = get_folder_previews_with_rel(&entry.rel, target_p, 4);
+                        entry.preview_thumbs = thumbs;
+                        entry.item_count = cnt;
+                    }
+                    dir_preview_count += 1;
+                } else {
+                    break;
+                }
+            }
+        }
+
+        Ok(raw_entries)
+    })
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("List task error: {e}")))??;
 
     let rels: Vec<String> = raw_entries.iter().map(|e| e.rel.clone()).collect();
     let (tags_map, db_meta) = state
@@ -494,8 +496,15 @@ pub async fn fs_recent(
             let db = state.db.clone();
             let root = cfg.root_dir.clone();
             let flag = state.sync_running.clone();
+            let name_index = state.name_index.clone();
             let _ = tokio::task::spawn_blocking(move || {
-                let _ = db.with_conn(|conn| run_full_sync(conn, &root));
+                let _ = db.with_conn(|conn| {
+                    let stats = run_full_sync(conn, &root)?;
+                    if let Ok(mut idx) = name_index.write() {
+                        let _ = idx.rebuild_from_db(conn);
+                    }
+                    Ok(stats)
+                });
                 flag.store(false, Ordering::SeqCst);
             })
             .await;
@@ -509,8 +518,15 @@ pub async fn fs_recent(
         let db = state.db.clone();
         let root = cfg.root_dir.clone();
         let flag = state.sync_running.clone();
+        let name_index = state.name_index.clone();
         tokio::task::spawn_blocking(move || {
-            let _ = db.with_conn(|conn| run_full_sync(conn, &root));
+            let _ = db.with_conn(|conn| {
+                let stats = run_full_sync(conn, &root)?;
+                if let Ok(mut idx) = name_index.write() {
+                    let _ = idx.rebuild_from_db(conn);
+                }
+                Ok(stats)
+            });
             flag.store(false, Ordering::SeqCst);
         });
     }
@@ -673,6 +689,8 @@ pub async fn fs_mkdir(
         .with_conn(|conn| sync_item_to_db(conn, &cfg.root_dir, &new_dir))
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
+    state.index_upsert_item(&item);
+
     Ok(Json(item))
 }
 
@@ -715,6 +733,8 @@ pub async fn fs_rename(
         .db
         .with_conn(|conn| update_db_paths_on_move(conn, &old_rel, &new_rel, &clean_name))
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    state.index_rename_prefix(&old_rel, &new_rel, &clean_name);
 
     Ok(Json(json!({
         "old_path": old_rel,
@@ -775,6 +795,7 @@ pub async fn fs_move(
             .db
             .with_conn(|conn| update_db_paths_on_move(conn, &old_rel, &new_rel, &src_name))
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+        state.index_rename_prefix(&old_rel, &new_rel, &src_name);
         moved.push(new_rel);
     }
 
@@ -852,10 +873,11 @@ pub async fn fs_upload(
             .await
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("Lỗi flush tệp: {e}")))?;
 
-        state
+        let item = state
             .db
             .with_conn(|conn| sync_item_to_db(conn, &cfg.root_dir, &dest))
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+        state.index_upsert_item(&item);
 
         if let Some(fname) = dest.file_name().map(|n| n.to_string_lossy().into_owned()) {
             uploaded.push(fname);
@@ -1036,9 +1058,12 @@ pub async fn fs_upload_chunk(
         if !curr_dir.exists() {
             fs::create_dir_all(&curr_dir)
                 .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("Lỗi tạo thư mục con: {e}")))?;
-            let _ = state
+            if let Ok(dir_item) = state
                 .db
-                .with_conn(|conn| sync_item_to_db(conn, &cfg.root_dir, &curr_dir));
+                .with_conn(|conn| sync_item_to_db(conn, &cfg.root_dir, &curr_dir))
+            {
+                state.index_upsert_item(&dir_item);
+            }
         }
     }
 
@@ -1047,10 +1072,11 @@ pub async fn fs_upload_chunk(
     move_path(&part_path, &dest)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("Lỗi hoàn tất upload: {e}")))?;
 
-    state
+    let item = state
         .db
         .with_conn(|conn| sync_item_to_db(conn, &cfg.root_dir, &dest))
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+    state.index_upsert_item(&item);
 
     let rel_path = to_rel_path(&cfg.root_dir, &dest).unwrap_or_default();
     let final_size = fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
@@ -1142,6 +1168,7 @@ pub async fn fs_delete(
                 Ok(())
             })
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+        state.index_remove_prefix(&rel);
         trashed.push(rel);
     }
 
@@ -1240,14 +1267,15 @@ pub async fn restore_trash_item(
     move_path(&trash_path, &orig_target)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("Lỗi khôi phục: {e}")))?;
 
-    state
+    let restored_item = state
         .db
         .with_conn(|conn| {
-            sync_item_to_db(conn, &cfg.root_dir, &orig_target)?;
+            let item = sync_item_to_db(conn, &cfg.root_dir, &orig_target)?;
             conn.execute("DELETE FROM trash WHERE id = ?1", params![item_id])?;
-            Ok(())
+            Ok(item)
         })
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+    state.index_upsert_item(&restored_item);
 
     let restored_to = to_rel_path(&cfg.root_dir, &orig_target).unwrap_or_default();
     Ok(Json(json!({ "restored_to": restored_to })))
@@ -1902,8 +1930,15 @@ pub async fn advanced_search(
         let db = state.db.clone();
         let root = cfg.root_dir.clone();
         let flag = state.sync_running.clone();
+        let name_index = state.name_index.clone();
         let _ = tokio::task::spawn_blocking(move || {
-            let _ = db.with_conn(|conn| run_full_sync(conn, &root));
+            let _ = db.with_conn(|conn| {
+                let stats = run_full_sync(conn, &root)?;
+                if let Ok(mut idx) = name_index.write() {
+                    let _ = idx.rebuild_from_db(conn);
+                }
+                Ok(stats)
+            });
             flag.store(false, Ordering::SeqCst);
         })
         .await;
@@ -1999,5 +2034,341 @@ pub async fn advanced_search(
         })
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
+    Ok(Json(json!({ "items": items })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct InstantSearchQuery {
+    #[serde(default)]
+    pub q: String,
+    #[serde(default = "default_instant_limit")]
+    pub limit: usize,
+}
+
+fn default_instant_limit() -> usize {
+    20
+}
+
+fn query_matching_tags(
+    conn: &Connection,
+    raw_query: &str,
+    limit: usize,
+) -> Result<Vec<TagWithCountDto>, rusqlite::Error> {
+    let trimmed = raw_query.trim();
+    if trimmed.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let (pattern, row_limit) = if let Some(after_hash) = trimmed.strip_prefix('#') {
+        let kw = after_hash.trim().to_ascii_lowercase();
+        if kw.is_empty() {
+            (None, limit.max(100))
+        } else {
+            (Some(format!("%{kw}%")), limit)
+        }
+    } else {
+        (Some(format!("%{}%", trimmed.to_ascii_lowercase())), limit)
+    };
+
+    let mut out = Vec::new();
+    if let Some(pat) = pattern {
+        let mut stmt = conn.prepare(
+            "SELECT t.id, t.name, COALESCE(t.color, '#2563eb') as color, COUNT(f.rel_path) as cnt
+             FROM tags t
+             LEFT JOIN file_tags ft ON t.id = ft.tag_id
+             LEFT JOIN files f ON ft.rel_path = f.rel_path
+             WHERE LOWER(t.name) LIKE ?1
+             GROUP BY t.id
+             ORDER BY t.name COLLATE NOCASE
+             LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![pat, row_limit as i64], |r| {
+            Ok(TagWithCountDto {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                color: ensure_white_text_contrast_hex(&r.get::<_, String>(2)?),
+                count: r.get(3)?,
+            })
+        })?;
+        for r in rows {
+            out.push(r?);
+        }
+    } else {
+        let mut stmt = conn.prepare(
+            "SELECT t.id, t.name, COALESCE(t.color, '#2563eb') as color, COUNT(f.rel_path) as cnt
+             FROM tags t
+             LEFT JOIN file_tags ft ON t.id = ft.tag_id
+             LEFT JOIN files f ON ft.rel_path = f.rel_path
+             GROUP BY t.id
+             ORDER BY t.name COLLATE NOCASE
+             LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![row_limit as i64], |r| {
+            Ok(TagWithCountDto {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                color: ensure_white_text_contrast_hex(&r.get::<_, String>(2)?),
+                count: r.get(3)?,
+            })
+        })?;
+        for r in rows {
+            out.push(r?);
+        }
+    }
+    Ok(out)
+}
+
+pub async fn instant_search(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Query(query): Query<InstantSearchQuery>,
+) -> Result<Json<Value>, ApiErr> {
+    let started = Instant::now();
+    let limit = query.limit.clamp(1, 200);
+
+    let idx_empty = state
+        .name_index
+        .read()
+        .map(|idx| idx.is_empty())
+        .unwrap_or(true);
+    if idx_empty {
+        let _ = state.db.with_conn(|conn| {
+            let count: i64 = conn.query_row("SELECT COUNT(*) FROM files", [], |r| r.get(0))?;
+            if count > 0 {
+                if let Ok(mut idx) = state.name_index.write() {
+                    if idx.is_empty() {
+                        let _ = idx.rebuild_from_db(conn);
+                    }
+                }
+            }
+            Ok(())
+        });
+    }
+
+    let (folders, files, total_indexed) = {
+        let idx = state
+            .name_index
+            .read()
+            .map_err(|_| err_resp(StatusCode::INTERNAL_SERVER_ERROR, "Index lock poisoned"))?;
+        let (folders, files) = idx.search(&query.q, limit);
+        (folders, files, idx.len())
+    };
+
+    let tags = state
+        .db
+        .with_conn(|conn| query_matching_tags(conn, &query.q, limit))
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    let elapsed_ms = (started.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
+
+    Ok(Json(json!({
+        "folders": folders,
+        "files": files,
+        "tags": tags,
+        "total_indexed": total_indexed,
+        "elapsed_ms": elapsed_ms,
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FolderPreviewsReq {
+    pub paths: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FolderPreviewDto {
+    pub preview_thumbs: Vec<String>,
+    pub item_count: usize,
+}
+
+pub async fn fs_folder_previews(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Json(req): Json<FolderPreviewsReq>,
+) -> Result<Json<Value>, ApiErr> {
+    let cfg = read_cfg(&state)?;
+    let mut targets: Vec<(String, String, PathBuf)> = Vec::new();
+    for raw_path in req.paths.into_iter().take(FOLDER_PREVIEWS_MAX_PATHS) {
+        let resolved = safe_resolve_admin(&cfg.root_dir, &raw_path)
+            .map_err(|e| err_resp(StatusCode::FORBIDDEN, e.to_string()))?;
+        let norm_rel = normalize_rel_path(&raw_path);
+        targets.push((raw_path, norm_rel, resolved));
+    }
+
+    let previews = tokio::task::spawn_blocking(move || {
+        let mut map: HashMap<String, FolderPreviewDto> = HashMap::new();
+        for (raw_path, norm_rel, resolved) in targets {
+            if resolved.exists() && resolved.is_dir() {
+                let (preview_thumbs, item_count) =
+                    get_folder_previews_with_rel(&norm_rel, &resolved, 4);
+                map.insert(
+                    raw_path,
+                    FolderPreviewDto {
+                        preview_thumbs,
+                        item_count,
+                    },
+                );
+            }
+        }
+        map
+    })
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("Preview task error: {e}")))?;
+
+    Ok(Json(json!({ "previews": previews })))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PinnedFolderEntry {
+    pub rel_path: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct PinnedFolderItemResp {
+    pub rel_path: String,
+    pub label: String,
+    pub exists: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PinFolderReq {
+    pub rel_path: String,
+    #[serde(default)]
+    pub label: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UnpinFolderQuery {
+    #[serde(default)]
+    pub path: String,
+}
+
+fn default_folder_label(norm_rel: &str) -> String {
+    let seg = norm_rel.rsplit('/').next().unwrap_or(norm_rel);
+    eclipse_core::shortcut::strip_lnk_ext(seg).to_string()
+}
+
+fn load_pinned_entries(conn: &Connection) -> Vec<PinnedFolderEntry> {
+    let raw = get_setting(conn, PINNED_FOLDERS_SETTING_KEY, "[]");
+    serde_json::from_str::<Vec<PinnedFolderEntry>>(&raw).unwrap_or_default()
+}
+
+fn save_pinned_entries(conn: &Connection, entries: &[PinnedFolderEntry]) -> Result<(), rusqlite::Error> {
+    let json_str = serde_json::to_string(entries).unwrap_or_else(|_| "[]".to_string());
+    set_setting(conn, PINNED_FOLDERS_SETTING_KEY, &json_str)
+}
+
+fn build_pinned_response_items(
+    entries: &[PinnedFolderEntry],
+    root_dir: &Path,
+) -> Vec<PinnedFolderItemResp> {
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut out: Vec<PinnedFolderItemResp> = Vec::new();
+    for entry in entries {
+        let norm_rel = normalize_rel_path(&entry.rel_path);
+        if norm_rel.is_empty() || !seen.insert(norm_rel.clone()) {
+            continue;
+        }
+        let Ok(resolved) = safe_resolve_admin(root_dir, &norm_rel) else {
+            continue;
+        };
+        let label = if entry.label.trim().is_empty() {
+            default_folder_label(&norm_rel)
+        } else {
+            entry.label.trim().to_string()
+        };
+        out.push(PinnedFolderItemResp {
+            rel_path: norm_rel,
+            label,
+            exists: resolved.exists() && resolved.is_dir(),
+        });
+    }
+    out
+}
+
+pub async fn get_pinned_folders(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+) -> Result<Json<Value>, ApiErr> {
+    let cfg = read_cfg(&state)?;
+    let entries = state
+        .db
+        .with_conn(|conn| Ok(load_pinned_entries(conn)))
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+    let items = build_pinned_response_items(&entries, &cfg.root_dir);
+    Ok(Json(json!({ "items": items })))
+}
+
+pub async fn pin_folder(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Json(req): Json<PinFolderReq>,
+) -> Result<Json<Value>, ApiErr> {
+    let cfg = read_cfg(&state)?;
+    let norm_rel = normalize_rel_path(&req.rel_path);
+    if norm_rel.is_empty() {
+        return Err(err_resp(
+            StatusCode::BAD_REQUEST,
+            "Đường dẫn thư mục không được để trống",
+        ));
+    }
+
+    let resolved = safe_resolve_admin(&cfg.root_dir, &norm_rel)
+        .map_err(|e| err_resp(StatusCode::FORBIDDEN, e.to_string()))?;
+    if !resolved.exists() || !resolved.is_dir() {
+        return Err(err_resp(StatusCode::NOT_FOUND, "Thư mục không tồn tại"));
+    }
+
+    let label = if req.label.trim().is_empty() {
+        default_folder_label(&norm_rel)
+    } else {
+        req.label.trim().to_string()
+    };
+
+    let entries = state
+        .db
+        .with_conn(|conn| {
+            let mut list = load_pinned_entries(conn);
+            if let Some(existing) = list
+                .iter_mut()
+                .find(|e| normalize_rel_path(&e.rel_path) == norm_rel)
+            {
+                existing.rel_path = norm_rel.clone();
+                existing.label = label.clone();
+            } else {
+                list.push(PinnedFolderEntry {
+                    rel_path: norm_rel.clone(),
+                    label: label.clone(),
+                });
+            }
+            save_pinned_entries(conn, &list)?;
+            Ok(list)
+        })
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    let items = build_pinned_response_items(&entries, &cfg.root_dir);
+    Ok(Json(json!({ "items": items })))
+}
+
+pub async fn unpin_folder(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Query(query): Query<UnpinFolderQuery>,
+) -> Result<Json<Value>, ApiErr> {
+    let cfg = read_cfg(&state)?;
+    let norm_rel = normalize_rel_path(&query.path);
+
+    let entries = state
+        .db
+        .with_conn(|conn| {
+            let mut list = load_pinned_entries(conn);
+            list.retain(|e| normalize_rel_path(&e.rel_path) != norm_rel);
+            save_pinned_entries(conn, &list)?;
+            Ok(list)
+        })
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    let items = build_pinned_response_items(&entries, &cfg.root_dir);
     Ok(Json(json!({ "items": items })))
 }

@@ -1429,8 +1429,9 @@
     .from-\[\#c25e1a\] { --tw-grad-from: #c25e1a; }
     .to-\[\#d4a359\] { --tw-grad-to: #d4a359; }
     #sidebarDiskBar,
+    #storageProgressFill,
     #uploadDockBar {
-      background-image: linear-gradient(90deg, #c25e1a, #d4a359) !important;
+      background-image: linear-gradient(90deg, var(--th-accent, #c25e1a), var(--th-gold, #d4a359)) !important;
     }
 
     /* Theme-aware overrides for new Studio components */
@@ -1762,6 +1763,324 @@
         max-width: none;
       }
     }
+
+    /* =====================================================================
+       PHASE 2: PINNED FOLDERS, HYPERSEARCH (CTRL+K), HOVER CARD & MULTI-TAB
+       ===================================================================== */
+    #cmdPaletteTriggerBtn {
+      height: 2rem;
+      min-width: 2rem;
+      padding: 0 0.5rem;
+      border-radius: 0.75rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.375rem;
+      background-color: var(--th-bg-card, #18181c);
+      border: 1px solid rgba(212, 163, 89, 0.28);
+      color: var(--th-text-main, #f5ede0);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    #cmdPaletteTriggerBtn:hover {
+      background-color: var(--th-bg-hover, #242220);
+      border-color: var(--th-gold, #d4a359);
+    }
+    #cmdPaletteTriggerBtn .cmd-trigger-label,
+    #cmdPaletteTriggerBtn .cmd-trigger-kbd {
+      display: none;
+    }
+    @media (min-width: 1024px) {
+      #cmdPaletteTriggerBtn {
+        padding: 0 0.625rem;
+      }
+      #cmdPaletteTriggerBtn .cmd-trigger-label {
+        display: inline;
+      }
+      #cmdPaletteTriggerBtn .cmd-trigger-kbd {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.0625rem 0.375rem;
+        border-radius: 0.375rem;
+        background-color: var(--th-bg-body, #09090b);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: var(--th-gold, #d4a359);
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+    }
+
+    /* Pinned Folders in Sidebar */
+    .pinned-folder-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.375rem;
+      padding: 0.375rem 0.5rem;
+      border-radius: 0.5rem;
+      border: 1px solid transparent;
+      color: #e2ded6;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .pinned-folder-row:hover {
+      background-color: #18181c;
+      border-color: rgba(212, 163, 89, 0.22);
+    }
+    .pinned-folder-row.active-pinned {
+      background-color: rgba(194, 94, 26, 0.15);
+      border-color: rgba(212, 163, 89, 0.40);
+      color: #d4a359;
+    }
+    .pinned-unpin-btn {
+      opacity: 0.65;
+      padding: 0.2rem;
+      border-radius: 0.375rem;
+      color: #9e988f;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+    .pinned-folder-row:hover .pinned-unpin-btn,
+    .pinned-unpin-btn:focus-visible {
+      opacity: 1;
+    }
+    .pinned-unpin-btn:hover {
+      background-color: rgba(244, 63, 94, 0.18);
+      color: #fda4af;
+    }
+
+    /* HyperSearch Command Palette Modal */
+    #commandPaletteModal {
+      position: fixed;
+      inset: 0;
+      z-index: 265;
+      background-color: rgba(9, 9, 11, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 4.5rem 1rem 1rem;
+    }
+    #commandPaletteModal.hidden {
+      display: none !important;
+    }
+    #commandPaletteDialog {
+      width: 100%;
+      max-width: 40rem;
+      max-height: min(76vh, 36rem);
+      background-color: #111114;
+      border: 1px solid rgba(212, 163, 89, 0.35);
+      border-radius: 1rem;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #f5ede0;
+    }
+    .cmd-group-header {
+      padding: 0.5rem 0.875rem 0.25rem;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #d4a359;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cmd-result-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.625rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.625rem;
+      text-align: left;
+      border: 1px solid transparent;
+      color: #e2ded6;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .cmd-result-item:hover,
+    .cmd-result-item.cmd-active {
+      background-color: #18181c;
+      border-color: rgba(212, 163, 89, 0.40);
+      color: #f5ede0;
+    }
+    .cmd-result-item.cmd-active {
+      box-shadow: inset 2px 0 0 #d4a359;
+    }
+
+    /* Desktop Hover Card */
+    #eclipseHoverCard {
+      position: fixed;
+      z-index: 255;
+      width: 19rem;
+      max-width: calc(100vw - 24px);
+      background-color: rgba(17, 17, 20, 0.96);
+      border: 1px solid rgba(212, 163, 89, 0.35);
+      border-radius: 0.875rem;
+      padding: 0.75rem;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+      color: #f5ede0;
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    #eclipseHoverCard.hidden {
+      display: none !important;
+    }
+
+    /* Multi-Tab Folder Strip */
+    #folderTabsBar {
+      background-color: #111114;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      min-height: 2.125rem;
+      padding: 0.25rem 0.75rem;
+      align-items: center;
+      gap: 0.375rem;
+    }
+    .folder-tab-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      max-width: 11.5rem;
+      height: 1.625rem;
+      padding: 0 0.5rem;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background-color: #09090b;
+      color: #9e988f;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      flex-shrink: 0;
+    }
+    .folder-tab-pill:hover {
+      background-color: #18181c;
+      color: #f5ede0;
+      border-color: rgba(212, 163, 89, 0.28);
+    }
+    .folder-tab-pill.active {
+      background-color: rgba(194, 94, 26, 0.16);
+      border-color: rgba(212, 163, 89, 0.48);
+      color: #d4a359;
+      font-weight: 600;
+    }
+    .folder-tab-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1rem;
+      height: 1rem;
+      border-radius: 0.25rem;
+      color: #9e988f;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .folder-tab-close:hover {
+      background-color: rgba(244, 63, 94, 0.22);
+      color: #fda4af;
+    }
+    #newFolderTabBtn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.625rem;
+      height: 1.625rem;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background-color: #18181c;
+      color: #d4a359;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    #newFolderTabBtn:hover {
+      background-color: #242220;
+      border-color: rgba(212, 163, 89, 0.45);
+    }
+
+    /* Light Mode Overrides for Phase 2 Components */
+    body[data-theme="light"] #cmdPaletteTriggerBtn {
+      background-color: #ffffff !important;
+      border-color: #e7e5e4 !important;
+      color: #1c1917 !important;
+    }
+    body[data-theme="light"] #cmdPaletteTriggerBtn:hover {
+      border-color: #c25e1a !important;
+      background-color: #faf8f5 !important;
+    }
+    body[data-theme="light"] #cmdPaletteTriggerBtn .cmd-trigger-kbd {
+      background-color: #f5f5f4 !important;
+      border-color: #e7e5e4 !important;
+      color: #9a3412 !important;
+    }
+    body[data-theme="light"] .pinned-folder-row {
+      color: #292524 !important;
+    }
+    body[data-theme="light"] .pinned-folder-row:hover {
+      background-color: #f5f5f4 !important;
+      border-color: #e7e5e4 !important;
+    }
+    body[data-theme="light"] .pinned-folder-row.active-pinned {
+      background-color: #ffedd5 !important;
+      border-color: #fed7aa !important;
+      color: #9a3412 !important;
+    }
+    body[data-theme="light"] #commandPaletteModal {
+      background-color: rgba(28, 25, 23, 0.45) !important;
+    }
+    body[data-theme="light"] #commandPaletteDialog,
+    body[data-theme="light"] #eclipseHoverCard {
+      background-color: #ffffff !important;
+      border-color: #e7e5e4 !important;
+      color: #1c1917 !important;
+      box-shadow: 0 20px 50px rgba(28, 25, 23, 0.16) !important;
+    }
+    body[data-theme="light"] .cmd-result-item {
+      color: #292524 !important;
+    }
+    body[data-theme="light"] .cmd-result-item:hover,
+    body[data-theme="light"] .cmd-result-item.cmd-active {
+      background-color: #faf8f5 !important;
+      border-color: #fed7aa !important;
+      color: #1c1917 !important;
+    }
+    body[data-theme="light"] .cmd-result-item.cmd-active {
+      box-shadow: inset 2px 0 0 #c25e1a !important;
+    }
+    body[data-theme="light"] #folderTabsBar {
+      background-color: #fcfbf9 !important;
+      border-bottom-color: #e7e5e4 !important;
+    }
+    body[data-theme="light"] .folder-tab-pill {
+      background-color: #ffffff !important;
+      border-color: #e7e5e4 !important;
+      color: #57534e !important;
+    }
+    body[data-theme="light"] .folder-tab-pill:hover {
+      background-color: #f5f5f4 !important;
+      color: #1c1917 !important;
+    }
+    body[data-theme="light"] .folder-tab-pill.active {
+      background-color: #ffedd5 !important;
+      border-color: #fed7aa !important;
+      color: #9a3412 !important;
+    }
+    body[data-theme="light"] #newFolderTabBtn {
+      background-color: #ffffff !important;
+      border-color: #e7e5e4 !important;
+      color: #c25e1a !important;
+    }
   </style>
 </head>
 
@@ -1915,6 +2234,14 @@
           </button>
         </div>
       </div>
+
+      <!-- HyperSearch Command Palette Trigger (Ctrl+K) -->
+      <button type="button" onclick="openCommandPalette()" id="cmdPaletteTriggerBtn"
+        data-i18n-title="cmd_palette_trigger" title="Tìm nhanh (Ctrl+K)" aria-label="Mở Tìm nhanh (Ctrl+K)">
+        <i data-lucide="command" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i>
+        <span class="cmd-trigger-label" data-i18n="cmd_palette_trigger">Tìm nhanh</span>
+        <kbd class="cmd-trigger-kbd font-mono">Ctrl K</kbd>
+      </button>
 
       <!-- Nút Swipe Tag Studio trên Header -->
       <button type="button" onclick="openSwipeTagStudio()" id="headerSwipeTagBtnVisible"
@@ -2085,6 +2412,20 @@
 
       <div id="sidebarExpandedContent" class="p-3 space-y-4 flex-1 overflow-y-auto custom-scroll w-72 min-w-[18rem]">
 
+        <!-- SECTION 0: ĐÃ GHIM (PINNED FOLDERS) -->
+        <div id="pinnedFoldersSection" class="pb-2 border-b border-white/10">
+          <div class="flex items-center justify-between px-2 mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#9e988f] font-mono flex items-center gap-1.5">
+              <i data-lucide="pin" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i>
+              <span data-i18n="pinned_title">Đã ghim</span>
+            </span>
+            <span id="pinnedFoldersCount" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#18181c] border border-white/10 text-[#d4a359] tabular-nums">0</span>
+          </div>
+          <div id="pinnedFoldersList" class="space-y-0.5">
+            <div class="text-[11px] text-[#9e988f] px-2 py-1 italic" data-i18n="pinned_empty">Chưa có thư mục ghim</div>
+          </div>
+        </div>
+
         <!-- SECTION 1: TRUY CẬP NHANH -->
         <div>
           <div class="flex items-center justify-between px-2 mb-1.5">
@@ -2190,18 +2531,26 @@
 
       </div>
 
-      <!-- BOTTOM STICKY STORAGE SSD METER CARD -->
+      <!-- BOTTOM STICKY STORAGE SSD METER CARD (Card:126) -->
       <div id="sidebarStorageFooter" class="p-3 border-t border-white/10 bg-[#0d0d10] space-y-2.5 shrink-0">
-        <div id="sidebarStorageCard" class="p-2.5 rounded-xl border border-white/10 bg-[#111114] text-xs space-y-1.5 transition-all">
-          <div class="flex items-center justify-between font-mono text-[11px] text-[#9e988f]">
-            <span>Dung lượng máy chủ</span>
-            <span id="sidebarDiskRatio" class="font-mono font-semibold text-[#e2ded6]">...</span>
+        <div id="sidebarStorageCard" class="p-2.5 rounded-xl border border-white/10 bg-[#111114] text-xs space-y-2 transition-all shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5 text-[11px] font-semibold text-[#f5ede0] truncate">
+              <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-[#d4a359] shrink-0"></i>
+              <span data-i18n="storage_card_title">Dung lượng máy chủ</span>
+            </span>
+            <span id="sidebarIndexedCount" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#09090b] border border-[#d4a359]/30 text-[#d4a359] tabular-nums shrink-0">0 mục</span>
           </div>
-          <div class="w-full h-1.5 bg-[#09090b] rounded-full overflow-hidden border border-white/5">
-            <div id="sidebarDiskBar" class="h-full rounded-full bg-gradient-to-r from-[#c25e1a] to-[#d4a359] transition-all duration-500" style="width: 0%"></div>
+          <div class="space-y-1">
+            <div class="w-full h-1.5 bg-[#09090b] rounded-full overflow-hidden border border-white/5">
+              <div id="storageProgressFill" class="h-full rounded-full transition-all duration-500" style="width: 0%; background: linear-gradient(90deg, var(--th-accent, #c25e1a), var(--th-gold, #d4a359));"></div>
+            </div>
+            <div class="flex items-center justify-between font-mono text-[10px] text-[#9e988f]">
+              <span id="diskStatus" class="truncate">...</span>
+              <span id="sidebarDiskRatio" class="font-semibold text-[#e2ded6] tabular-nums shrink-0 ml-1">...</span>
+            </div>
           </div>
-          <p id="diskStatus" class="text-[11px] text-[#9e988f] truncate font-mono">...</p>
-          <div class="flex items-center justify-between pt-1 border-t border-white/5">
+          <div class="flex items-center justify-between pt-1.5 border-t border-white/5">
             <button onclick="triggerFullScan()" id="scanBtn"
               class="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] bg-[#18181c] hover:bg-[#242220] text-[#d4a359] border border-white/10 font-semibold transition">
               <i data-lucide="refresh-cw" class="w-3 h-3"></i>
@@ -2279,6 +2628,15 @@
               data-i18n="studio_island_confirm_no">Hủy</button>
           </div>
         </div>
+      </div>
+
+      <!-- THANH ĐA TAB THƯ MỤC (DESKTOP / TABLET) -->
+      <div id="folderTabsBar" class="hidden sm:flex overflow-x-auto no-scrollbar shrink-0 select-none" role="tablist" aria-label="Tab thư mục">
+        <div id="folderTabsList" class="flex items-center gap-1.5 min-w-0"></div>
+        <button type="button" id="newFolderTabBtn" onclick="openNewFolderTab()"
+          data-i18n-title="tab_new" title="Mở tab mới" aria-label="Mở tab thư mục mới">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+        </button>
       </div>
 
       <!-- LƯỚI HIỂN THỊ FILE -->
@@ -3548,6 +3906,12 @@
     <div id="itemActionHeader" class="px-3.5 py-2 border-b border-white/10 text-[11px] text-[#d4a359] truncate font-semibold flex items-center gap-1.5 font-mono">
     </div>
     <div class="p-1 space-y-0.5">
+      <!-- Ghim / Bỏ ghim thư mục (chỉ hiện với thư mục) -->
+      <button type="button" id="itemActionPinBtn" onclick="togglePinActiveFolder()" class="hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#18181c] text-[#e2ded6] hover:text-[#d4a359] transition text-left group">
+        <i id="itemActionPinIcon" data-lucide="pin" class="w-4 h-4 text-[#d4a359] group-hover:scale-105 shrink-0 transition"></i>
+        <span id="itemActionPinLabel" class="font-medium">Ghim lên Truy cập nhanh</span>
+      </button>
+
       <!-- Mở thư mục chứa -->
       <button type="button" onclick="onItemActionLocate()" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#18181c] text-[#e2ded6] hover:text-[#d4a359] transition text-left group">
         <i data-lucide="folder-search" class="w-4 h-4 text-[#d4a359] group-hover:scale-105 shrink-0 transition"></i>
@@ -3585,6 +3949,35 @@
       </div>
     </div>
   </div>
+
+  <!-- HYPERSEARCH COMMAND PALETTE (CTRL+K / CMD+K) -->
+  <div id="commandPaletteModal" role="dialog" aria-modal="true" aria-label="Tìm nhanh" class="hidden" onclick="if(event.target===this) closeCommandPalette()">
+    <div id="commandPaletteDialog" onclick="event.stopPropagation()">
+      <div class="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-white/10">
+        <i data-lucide="search" class="w-4 h-4 text-[#d4a359] shrink-0"></i>
+        <input id="cmdPaletteInput" type="text" role="combobox" aria-autocomplete="list" aria-expanded="true"
+          aria-controls="cmdPaletteResults" aria-activedescendant=""
+          data-i18n-placeholder="cmd_palette_placeholder"
+          placeholder="Tìm nhanh thư mục, tệp media hoặc #tag..."
+          autocomplete="off" spellcheck="false"
+          oninput="onCmdPaletteInput()"
+          onkeydown="onCmdPaletteKeyDown(event)"
+          class="flex-1 min-w-0 bg-transparent text-sm text-[#f5ede0] focus:outline-none" />
+        <button type="button" onclick="closeCommandPalette()" aria-label="Đóng Tìm nhanh"
+          class="p-1 rounded-lg bg-[#18181c] hover:bg-[#242220] border border-white/10 text-[#9e988f] hover:text-white transition shrink-0">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+      <div id="cmdPaletteResults" role="listbox" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-2 min-h-[12rem] max-h-[24rem]"></div>
+      <div class="px-3.5 py-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px] font-mono text-[#9e988f] bg-[#09090b]/60">
+        <span id="cmdPaletteStats" class="truncate text-[#d4a359]">0 mục</span>
+        <span class="hidden sm:inline shrink-0" data-i18n="cmd_footer_nav">↑↓ Chọn • Enter Mở • Esc Đóng</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- DESKTOP HOVER CARD (MEDIA / FOLDER PREVIEW) -->
+  <div id="eclipseHoverCard" role="tooltip" aria-hidden="true" class="hidden"></div>
 
   <script>
     // Dọn dẹp tham số trust_key / key / _t khỏi URL nếu có (chứng chỉ thiết bị dùng HttpOnly cookie)
@@ -4055,7 +4448,7 @@
 
     async function api(url, options = {}) {
       const method = (options.method || "GET").toUpperCase();
-      if (method !== "GET" && typeof invalidateFolderCache === "function") {
+      if (method !== "GET" && !options.skipCacheInvalidation && typeof invalidateFolderCache === "function") {
         invalidateFolderCache();
       }
       const headers = options.headers || {};
@@ -4106,7 +4499,656 @@
         AUTH_TOKEN = data.token;
         localStorage.setItem("eclipse_token", AUTH_TOKEN);
         document.getElementById("loginModal").classList.add("hidden");
-        initApp();
+        // =====================================================================
+    // PHASE 2: PINNED FOLDERS, HYPERSEARCH (CTRL+K), HOVER CARD, TABS & LAZY PREVIEWS
+    // =====================================================================
+    let pinnedFolders = [];
+    let openTabs = [{ id: 1, path: "", label: "" }];
+    let activeTabId = 1;
+    let _nextTabId = 2;
+    const MAX_FOLDER_TABS = 6;
+    const FOLDER_PREVIEW_CHUNK_SIZE = 40;
+
+    function normRelPathClient(p) {
+      return String(p || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+    }
+
+    function isFolderPinned(relPath) {
+      const norm = normRelPathClient(relPath);
+      return pinnedFolders.some(item => normRelPathClient(item.rel_path) === norm);
+    }
+
+    function renderPinnedFolders() {
+      const listEl = document.getElementById("pinnedFoldersList");
+      const countEl = document.getElementById("pinnedFoldersCount");
+      if (countEl) countEl.textContent = String(pinnedFolders.length);
+      if (!listEl) return;
+
+      if (!pinnedFolders.length) {
+        listEl.innerHTML = `<div class="text-[11px] text-[#9e988f] px-2 py-1 italic">${escapeHtml(t("pinned_empty", "Chưa có thư mục ghim"))}</div>`;
+        return;
+      }
+
+      const activeNorm = normRelPathClient(currentPath);
+      listEl.innerHTML = pinnedFolders.map(item => {
+        const norm = normRelPathClient(item.rel_path);
+        const escPath = norm.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        const isActive = activeNorm && activeNorm === norm;
+        const missing = item.exists === false;
+        const label = item.label || norm.split("/").pop() || norm;
+        return `
+        <div class="pinned-folder-row ${isActive ? "active-pinned" : ""} ${missing ? "opacity-60" : ""}">
+          <button type="button" onclick="loadDir('${escPath}')" title="${escapeHtml(norm)}"
+            class="flex-1 min-w-0 flex items-center gap-2 text-left text-xs font-medium truncate">
+            ${iconSvg("folder", `w-3.5 h-3.5 shrink-0 ${isActive ? "text-[#d4a359]" : "text-[#d4a359]/85"}`)}
+            <span class="truncate">${escapeHtml(label)}</span>
+            ${missing ? `<span class="text-[10px] text-rose-400 shrink-0">(${escapeHtml(t("pinned_missing", "Không tồn tại"))})</span>` : ""}
+          </button>
+          <button type="button" onclick="event.stopPropagation(); unpinFolder('${escPath}')"
+            class="pinned-unpin-btn shrink-0" title="${escapeHtml(t("unpin_folder", "Bỏ ghim"))}" aria-label="${escapeHtml(t("unpin_folder", "Bỏ ghim"))}">
+            ${iconSvg("x", "w-3 h-3")}
+          </button>
+        </div>`;
+      }).join("");
+    }
+
+    async function loadPinnedFolders() {
+      try {
+        const data = await api("/api/fs/pinned");
+        pinnedFolders = Array.isArray(data?.items) ? data.items : [];
+        renderPinnedFolders();
+      } catch (_) {}
+    }
+
+    async function pinFolder(relPath, label = "") {
+      const norm = normRelPathClient(relPath);
+      if (!norm) return;
+      const data = await api("/api/fs/pinned", {
+        method: "POST",
+        skipCacheInvalidation: true,
+        body: JSON.stringify({ rel_path: norm, label: label || "" })
+      });
+      pinnedFolders = Array.isArray(data?.items) ? data.items : [];
+      renderPinnedFolders();
+      if (typeof showToast === "function") showToast(t("pinned_added", "Đã ghim lên Truy cập nhanh"), "success");
+    }
+
+    async function unpinFolder(relPath) {
+      const norm = normRelPathClient(relPath);
+      const data = await api(`/api/fs/pinned?path=${encodeURIComponent(norm)}`, {
+        method: "DELETE",
+        skipCacheInvalidation: true
+      });
+      pinnedFolders = Array.isArray(data?.items) ? data.items : [];
+      renderPinnedFolders();
+      if (typeof showToast === "function") showToast(t("pinned_removed", "Đã bỏ ghim thư mục"), "info");
+    }
+
+    async function togglePinActiveFolder() {
+      const targetRel = activeActionRelPath;
+      const targetName = activeActionFileName;
+      closeItemActionMenu();
+      if (!targetRel || !activeActionIsDir) return;
+      if (isFolderPinned(targetRel)) {
+        await unpinFolder(targetRel);
+      } else {
+        await pinFolder(targetRel, targetName || "");
+      }
+    }
+
+    // --- Storage Card Indexed Count ---
+    function updateSidebarIndexedCount(total) {
+      const badge = document.getElementById("sidebarIndexedCount");
+      if (!badge || typeof total !== "number" || !Number.isFinite(total)) return;
+      badge.textContent = `${total.toLocaleString()} ${t("items_count", "mục")}`;
+    }
+
+    async function refreshIndexedCount() {
+      try {
+        const headers = { "ngrok-skip-browser-warning": "true" };
+        if (AUTH_TOKEN) headers["Authorization"] = `Bearer ${AUTH_TOKEN}`;
+        const res = await fetch("/api/search/instant?q=&limit=1", { headers, credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data?.total_indexed === "number") {
+          updateSidebarIndexedCount(data.total_indexed);
+        }
+      } catch (_) {}
+    }
+
+    // --- HyperSearch Command Palette (Ctrl+K / Cmd+K) ---
+    let _cmdPaletteDebounce = null;
+    let _cmdPaletteSeq = 0;
+    let _cmdPaletteItems = [];
+    let _cmdPaletteActiveIdx = -1;
+    let _cmdPaletteLastFocus = null;
+
+    function truncateMiddleFilename(name, maxLen = 44) {
+      const str = String(name || "");
+      if (str.length <= maxLen || maxLen < 8) return str;
+      const lastDot = str.lastIndexOf(".");
+      const hasExt = lastDot > 0 && lastDot < str.length - 1 && (str.length - lastDot) <= 10;
+      const ext = hasExt ? str.slice(lastDot) : "";
+      const base = hasExt ? str.slice(0, lastDot) : str;
+      const avail = maxLen - ext.length - 1;
+      if (avail < 4) return str.slice(0, maxLen - 1) + "…";
+      const headLen = Math.ceil(avail * 0.6);
+      const tailLen = Math.floor(avail * 0.4);
+      return `${base.slice(0, headLen)}…${tailLen > 0 ? base.slice(base.length - tailLen) : ""}${ext}`;
+    }
+
+    function openCommandPalette() {
+      const modal = document.getElementById("commandPaletteModal");
+      const inp = document.getElementById("cmdPaletteInput");
+      if (!modal || !inp) return;
+      hideHoverCard();
+      _cmdPaletteLastFocus = document.activeElement;
+      modal.classList.remove("hidden");
+      safeCreateIcons(modal);
+      inp.focus();
+      inp.select();
+      fetchInstantSearch(inp.value.trim());
+    }
+
+    function closeCommandPalette() {
+      const modal = document.getElementById("commandPaletteModal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      clearTimeout(_cmdPaletteDebounce);
+      const restoreEl = _cmdPaletteLastFocus;
+      _cmdPaletteLastFocus = null;
+      if (restoreEl && typeof restoreEl.focus === "function" && document.contains(restoreEl)) {
+        try { restoreEl.focus(); } catch (_) {}
+      }
+    }
+
+    function toggleCommandPalette() {
+      const modal = document.getElementById("commandPaletteModal");
+      if (modal && !modal.classList.contains("hidden")) {
+        closeCommandPalette();
+      } else {
+        openCommandPalette();
+      }
+    }
+
+    function onCmdPaletteInput() {
+      const inp = document.getElementById("cmdPaletteInput");
+      const q = inp ? inp.value.trim() : "";
+      clearTimeout(_cmdPaletteDebounce);
+      _cmdPaletteDebounce = setTimeout(() => {
+        fetchInstantSearch(q);
+      }, 120);
+    }
+
+    async function fetchInstantSearch(q) {
+      const seq = ++_cmdPaletteSeq;
+      try {
+        const data = await api(`/api/search/instant?q=${encodeURIComponent(q)}&limit=12`, { skipCacheInvalidation: true });
+        if (seq !== _cmdPaletteSeq) return;
+        if (typeof data?.total_indexed === "number") {
+          updateSidebarIndexedCount(data.total_indexed);
+        }
+        renderCmdPaletteResults(data, q);
+      } catch (_) {}
+    }
+
+    function renderCmdPaletteResults(data, query) {
+      const container = document.getElementById("cmdPaletteResults");
+      const statsEl = document.getElementById("cmdPaletteStats");
+      const inp = document.getElementById("cmdPaletteInput");
+      if (!container) return;
+
+      const totalIndexed = Number(data?.total_indexed || 0);
+      const elapsedMs = typeof data?.elapsed_ms === "number" ? data.elapsed_ms.toFixed(1) : "0.0";
+      if (statsEl) {
+        statsEl.textContent = `${t("cmd_indexed_badge", "{count} mục đã lập chỉ mục", { count: totalIndexed.toLocaleString() })} • ${elapsedMs} ms`;
+      }
+
+      const folders = Array.isArray(data?.folders) ? data.folders : [];
+      const files = Array.isArray(data?.files) ? data.files : [];
+      const tags = Array.isArray(data?.tags) ? data.tags : [];
+
+      _cmdPaletteItems = [];
+      let html = "";
+
+      const renderGroup = (title, rowsHtml) => `
+        <div>
+          <div class="cmd-group-header">${escapeHtml(title)}</div>
+          <div class="space-y-0.5">${rowsHtml}</div>
+        </div>`;
+
+      if (folders.length > 0) {
+        const rows = folders.map(f => {
+          const idx = _cmdPaletteItems.length;
+          _cmdPaletteItems.push({ kind: "folder", item: f });
+          const dispName = truncateMiddleFilename(f.name, 42);
+          return `
+            <button type="button" id="cmdOpt_${idx}" role="option" aria-selected="false" data-cmd-idx="${idx}"
+              onclick="activateCmdPaletteItem(${idx})"
+              class="cmd-result-item">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${iconSvg("folder", "w-4 h-4 text-[#d4a359] shrink-0")}
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold truncate" title="${escapeHtml(f.name)}">${escapeHtml(dispName)}</div>
+                  <div class="text-[10px] font-mono text-[#9e988f] truncate">${escapeHtml(f.rel_path || "/")}</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-mono text-[#d4a359] shrink-0">DIR</span>
+            </button>`;
+        }).join("");
+        html += renderGroup(t("cmd_group_folders", "Thư mục"), rows);
+      }
+
+      if (files.length > 0) {
+        const iconMap = { video: "film", image: "image", audio: "music", file: "file" };
+        const rows = files.map(f => {
+          const idx = _cmdPaletteItems.length;
+          _cmdPaletteItems.push({ kind: "file", item: f });
+          const dispName = truncateMiddleFilename(f.name, 44);
+          return `
+            <button type="button" id="cmdOpt_${idx}" role="option" aria-selected="false" data-cmd-idx="${idx}"
+              onclick="activateCmdPaletteItem(${idx})"
+              class="cmd-result-item">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${iconSvg(iconMap[f.media_type] || "file", "w-4 h-4 text-[#d4a359] shrink-0")}
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold truncate" title="${escapeHtml(f.name)}">${escapeHtml(dispName)}</div>
+                  <div class="text-[10px] font-mono text-[#9e988f] truncate">${escapeHtml(f.rel_path)}</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-mono text-[#9e988f] tabular-nums shrink-0">${formatBytes(f.size)}</span>
+            </button>`;
+        }).join("");
+        html += renderGroup(t("cmd_group_files", "Tệp Media"), rows);
+      }
+
+      if (tags.length > 0) {
+        const rows = tags.map(tag => {
+          const idx = _cmdPaletteItems.length;
+          _cmdPaletteItems.push({ kind: "tag", item: tag });
+          const safeColor = ensureContrastSafeTagColor(tag.color);
+          return `
+            <button type="button" id="cmdOpt_${idx}" role="option" aria-selected="false" data-cmd-idx="${idx}"
+              onclick="activateCmdPaletteItem(${idx})"
+              class="cmd-result-item">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold text-white shrink-0" style="background:${safeColor}">#${escapeHtml(tag.name)}</span>
+              </div>
+              <span class="text-[10px] font-mono text-[#d4a359] tabular-nums shrink-0">${tag.count || 0} ${t("items_count", "mục")}</span>
+            </button>`;
+        }).join("");
+        html += renderGroup(t("cmd_group_tags", "#Tags"), rows);
+      }
+
+      if (!html) {
+        const emptyMsg = query
+          ? t("cmd_no_results", "Không tìm thấy kết quả phù hợp")
+          : t("cmd_empty_hint", "Gõ từ khóa hoặc #tag để tìm tức thì...");
+        html = `<div class="py-10 text-center text-xs text-[#9e988f] flex flex-col items-center gap-2">
+          ${iconSvg("search", "w-6 h-6 text-[#d4a359]/60")}
+          <span>${escapeHtml(emptyMsg)}</span>
+        </div>`;
+        _cmdPaletteActiveIdx = -1;
+        if (inp) inp.setAttribute("aria-activedescendant", "");
+      } else {
+        _cmdPaletteActiveIdx = 0;
+      }
+
+      container.innerHTML = html;
+      updateCmdPaletteSelectionUI();
+    }
+
+    function updateCmdPaletteSelectionUI() {
+      const inp = document.getElementById("cmdPaletteInput");
+      const container = document.getElementById("cmdPaletteResults");
+      if (!container) return;
+      const rows = container.querySelectorAll("[data-cmd-idx]");
+      let activeEl = null;
+      rows.forEach(el => {
+        const idx = Number(el.getAttribute("data-cmd-idx"));
+        const isAct = idx === _cmdPaletteActiveIdx;
+        el.classList.toggle("cmd-active", isAct);
+        el.setAttribute("aria-selected", isAct ? "true" : "false");
+        if (isAct) activeEl = el;
+      });
+      if (inp) {
+        inp.setAttribute("aria-activedescendant", activeEl ? activeEl.id : "");
+      }
+      if (activeEl && typeof activeEl.scrollIntoView === "function") {
+        activeEl.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    function moveCmdPaletteSelection(delta) {
+      if (!_cmdPaletteItems.length) return;
+      if (_cmdPaletteActiveIdx < 0) {
+        _cmdPaletteActiveIdx = 0;
+      } else {
+        _cmdPaletteActiveIdx = (_cmdPaletteActiveIdx + delta + _cmdPaletteItems.length) % _cmdPaletteItems.length;
+      }
+      updateCmdPaletteSelectionUI();
+    }
+
+    function onCmdPaletteKeyDown(e) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        moveCmdPaletteSelection(1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        moveCmdPaletteSelection(-1);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (_cmdPaletteActiveIdx >= 0 && _cmdPaletteActiveIdx < _cmdPaletteItems.length) {
+          activateCmdPaletteItem(_cmdPaletteActiveIdx);
+        }
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCommandPalette();
+      }
+    }
+
+    async function activateCmdPaletteItem(idx) {
+      const entry = _cmdPaletteItems[idx];
+      if (!entry) return;
+      closeCommandPalette();
+
+      if (entry.kind === "folder") {
+        await loadDir(entry.item.rel_path);
+        return;
+      }
+
+      if (entry.kind === "tag") {
+        const sInp = document.getElementById("searchInput");
+        if (sInp) sInp.value = "";
+        const mEl = document.getElementById("exifMonthSelect");
+        if (mEl) mEl.value = "";
+        const cEl = document.getElementById("exifCameraSelect");
+        if (cEl) cEl.value = "";
+        selectedMediaType = "";
+        updateMediaFilterPillsUI("");
+        selectedTagIds.clear();
+        selectedTagIds.add(entry.item.id);
+        await loadTags();
+        await runSearch();
+        return;
+      }
+
+      if (entry.kind === "file") {
+        const normRel = normRelPathClient(entry.item.rel_path);
+        const lastSlash = normRel.lastIndexOf("/");
+        const parentDir = lastSlash !== -1 ? normRel.substring(0, lastSlash) : "";
+        await loadDir(parentDir);
+        ensureItemRendered(normRel);
+        const matched = currentItems.find(x => normRelPathClient(x.rel_path) === normRel);
+        if (matched) {
+          const playIdx = orderedPlayableItems.findIndex(x => normRelPathClient(x.rel_path) === normRel);
+          currentLightboxIdx = playIdx >= 0 ? playIdx : 0;
+          openLightbox(matched);
+        }
+      }
+    }
+
+    // --- Desktop-Only Hover Card ---
+    let _hoverCardTimer = null;
+    let _hoverCardPath = null;
+    let _hoverCardInitialized = false;
+
+    function hideHoverCard() {
+      clearTimeout(_hoverCardTimer);
+      _hoverCardTimer = null;
+      _hoverCardPath = null;
+      const hc = document.getElementById("eclipseHoverCard");
+      if (hc) {
+        hc.classList.add("hidden");
+        hc.setAttribute("aria-hidden", "true");
+      }
+    }
+
+    function showHoverCardForElement(cardEl, item) {
+      const hc = document.getElementById("eclipseHoverCard");
+      if (!hc || !cardEl || !item) return;
+      if (isAnyModalOrLightboxOpen()) return;
+
+      const normPath = normRelPathClient(item.rel_path);
+      const mtimeText = item.mtime ? new Date(Number(item.mtime) * 1000).toLocaleString() : "";
+      const dateLine = [item.exif_date, mtimeText].filter(Boolean)[0] || "—";
+      const sizeOrCount = item.is_dir
+        ? `${Number(item.item_count) || 0} ${t("items_count", "mục")}`
+        : formatBytes(item.size);
+      const tagsHtml = (item.tags || []).slice(0, 6).map(tag =>
+        `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style="background:${ensureContrastSafeTagColor(tag.color)}">#${escapeHtml(tag.name)}</span>`
+      ).join("");
+
+      hc.innerHTML = `
+        <div class="space-y-1.5 text-xs">
+          <div class="flex items-start gap-2">
+            <span class="mt-0.5 shrink-0">${iconSvg(item.is_dir ? "folder" : (item.media_type === "video" ? "film" : (item.media_type === "audio" ? "music" : "image")), "w-4 h-4 text-[#d4a359]")}</span>
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-[#f5ede0] break-words leading-snug">${escapeHtml(item.name)}</div>
+              <div class="text-[10px] font-mono text-[#9e988f] break-all mt-0.5">/${escapeHtml(normPath)}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-white/10 text-[11px] font-mono">
+            <div><span class="text-[#9e988f] block text-[10px]">${item.is_dir ? "Items" : "Size"}</span><span class="text-[#d4a359] font-semibold">${escapeHtml(sizeOrCount)}</span></div>
+            <div><span class="text-[#9e988f] block text-[10px]">${item.exif_date ? "EXIF" : "Modified"}</span><span class="text-[#e2ded6] truncate block">${escapeHtml(dateLine)}</span></div>
+          </div>
+          ${item.exif_camera ? `<div class="text-[10px] font-mono text-[#9e988f] truncate">${iconSvg("camera", "w-3 h-3 inline mr-1 text-[#d4a359]")}${escapeHtml(item.exif_camera)}</div>` : ""}
+          ${tagsHtml ? `<div class="flex flex-wrap gap-1 pt-1 border-t border-white/10">${tagsHtml}</div>` : ""}
+        </div>`;
+
+      hc.classList.remove("hidden");
+      hc.setAttribute("aria-hidden", "false");
+
+      const rect = cardEl.getBoundingClientRect();
+      const cardW = hc.offsetWidth || 304;
+      const cardH = hc.offsetHeight || 140;
+      const margin = 12;
+
+      let left = rect.right + 10;
+      if (left + cardW > window.innerWidth - margin) {
+        left = rect.left - cardW - 10;
+      }
+      if (left < margin) {
+        left = Math.min(window.innerWidth - cardW - margin, Math.max(margin, rect.left));
+      }
+      let top = rect.top;
+      if (top + cardH > window.innerHeight - margin) {
+        top = window.innerHeight - cardH - margin;
+      }
+      if (top < margin) top = margin;
+
+      hc.style.left = `${Math.round(left)}px`;
+      hc.style.top = `${Math.round(top)}px`;
+    }
+
+    function initDesktopHoverCard() {
+      if (_hoverCardInitialized) return;
+      _hoverCardInitialized = true;
+      const finePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+      if (!finePointer) return;
+
+      const fc = document.getElementById("fileContainer");
+      if (!fc) return;
+
+      fc.addEventListener("pointerover", (e) => {
+        if (e.pointerType && e.pointerType !== "mouse") return;
+        const card = e.target.closest(".media-card[data-item-path], .media-row[data-item-path]");
+        if (!card) return;
+        const rel = card.getAttribute("data-item-path");
+        if (!rel || rel === _hoverCardPath) return;
+        hideHoverCard();
+        _hoverCardPath = rel;
+        _hoverCardTimer = setTimeout(() => {
+          if (_hoverCardPath !== rel || isAnyModalOrLightboxOpen() || dragState.active) return;
+          const item = currentItems.find(x => normRelPathClient(x.rel_path) === normRelPathClient(rel));
+          if (item && document.contains(card)) {
+            showHoverCardForElement(card, item);
+          }
+        }, 420);
+      });
+
+      fc.addEventListener("pointerout", (e) => {
+        const card = e.target.closest(".media-card[data-item-path], .media-row[data-item-path]");
+        if (!card) return;
+        if (e.relatedTarget && card.contains(e.relatedTarget)) return;
+        hideHoverCard();
+      });
+
+      fc.addEventListener("scroll", hideHoverCard, { passive: true });
+      fc.addEventListener("pointerdown", hideHoverCard);
+      window.addEventListener("blur", hideHoverCard);
+    }
+
+    // --- Multi-Tab Folder Strip (Up to 6 Tabs) ---
+    function getFolderTabLabel(relPath) {
+      const norm = normRelPathClient(relPath);
+      if (!norm) return t("tab_root_name", "Gốc");
+      const parts = norm.split("/");
+      return parts[parts.length - 1] || norm;
+    }
+
+    function syncActiveFolderTab(relPath) {
+      const norm = normRelPathClient(relPath);
+      let active = openTabs.find(tb => tb.id === activeTabId);
+      if (!active && openTabs.length > 0) {
+        active = openTabs[0];
+        activeTabId = active.id;
+      }
+      if (active) {
+        active.path = norm;
+        active.label = getFolderTabLabel(norm);
+      }
+      renderFolderTabs();
+    }
+
+    function renderFolderTabs() {
+      const bar = document.getElementById("folderTabsBar");
+      const list = document.getElementById("folderTabsList");
+      const newBtn = document.getElementById("newFolderTabBtn");
+      if (!bar || !list) return;
+
+      list.innerHTML = openTabs.map(tab => {
+        const isActive = tab.id === activeTabId;
+        const label = tab.label || getFolderTabLabel(tab.path);
+        return `
+          <div role="tab" aria-selected="${isActive ? "true" : "false"}"
+            onclick="switchFolderTab(${tab.id})"
+            title="${escapeHtml(tab.path ? "/" + tab.path : "/")}"
+            class="folder-tab-pill ${isActive ? "active" : ""}">
+            ${iconSvg(tab.path ? "folder" : "hard-drive", "w-3 h-3 shrink-0")}
+            <span class="truncate">${escapeHtml(label)}</span>
+            ${openTabs.length > 1 ? `<button type="button" onclick="closeFolderTab(${tab.id}, event)" class="folder-tab-close shrink-0" aria-label="${escapeHtml(t("tab_close", "Đóng tab"))}">${iconSvg("x", "w-3 h-3")}</button>` : ""}
+          </div>`;
+      }).join("");
+
+      if (newBtn) {
+        newBtn.disabled = openTabs.length >= MAX_FOLDER_TABS;
+        newBtn.classList.toggle("opacity-40", openTabs.length >= MAX_FOLDER_TABS);
+      }
+    }
+
+    function openNewFolderTab(targetPath) {
+      if (openTabs.length >= MAX_FOLDER_TABS) {
+        if (typeof showToast === "function") showToast(t("tab_limit_reached", "Tối đa 6 tab thư mục"), "warning");
+        return;
+      }
+      const nextPath = normRelPathClient(typeof targetPath === "string" ? targetPath : currentPath);
+      const id = _nextTabId++;
+      openTabs.push({ id, path: nextPath, label: getFolderTabLabel(nextPath) });
+      activeTabId = id;
+      renderFolderTabs();
+      loadDir(nextPath, false, true);
+    }
+
+    function switchFolderTab(tabId) {
+      const target = openTabs.find(tb => tb.id === tabId);
+      if (!target) return;
+      if (target.id === activeTabId && normRelPathClient(currentPath) === normRelPathClient(target.path)) return;
+      activeTabId = target.id;
+      renderFolderTabs();
+      loadDir(target.path, true, true);
+    }
+
+    function closeFolderTab(tabId, event) {
+      if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+      if (openTabs.length <= 1) return;
+      const idx = openTabs.findIndex(tb => tb.id === tabId);
+      if (idx === -1) return;
+      const wasActive = openTabs[idx].id === activeTabId;
+      openTabs.splice(idx, 1);
+      if (wasActive) {
+        const nextTab = openTabs[Math.min(idx, openTabs.length - 1)];
+        activeTabId = nextTab.id;
+        renderFolderTabs();
+        loadDir(nextTab.path, false, true);
+      } else {
+        renderFolderTabs();
+      }
+    }
+
+    // --- Lazy Folder Previews (>40 subdirectories) ---
+    function updateFolderCardPreviewInPlace(item) {
+      if (!item) return;
+      const el = findItemElement(item.rel_path);
+      if (!el) return;
+
+      if (el.classList.contains("media-card")) {
+        const stageHost = el.querySelector(".h-40");
+        const oldStage = stageHost ? stageHost.querySelector(".thumb-stage") : null;
+        if (oldStage && Array.isArray(item.preview_thumbs) && item.preview_thumbs.length > 0) {
+          oldStage.outerHTML = renderFolderPreviewBox(item);
+        }
+        const countText = `${Number(item.item_count) || 0} ${t("items_count", "mục")}`;
+        const pillEl = el.querySelector(".exif-hover-reveal span:last-child");
+        if (pillEl) pillEl.textContent = countText;
+        const captionCountEl = el.querySelector(".card-caption-zone > div:nth-child(2) > span:first-child");
+        if (captionCountEl) captionCountEl.textContent = countText;
+      } else if (el.classList.contains("media-row")) {
+        const subEl = el.querySelector("p.font-mono");
+        if (subEl) {
+          subEl.textContent = `${Number(item.item_count) || 0} mục bên trong`;
+        }
+      }
+    }
+
+    async function maybeFetchLazyFolderPreviews(items, normPath, navToken) {
+      const dirItems = (items || []).filter(it => it && it.is_dir);
+      if (dirItems.length <= 40) return;
+
+      const pending = dirItems.filter(it =>
+        (!Array.isArray(it.preview_thumbs) || it.preview_thumbs.length === 0) &&
+        (Number(it.item_count) || 0) === 0
+      );
+      if (!pending.length) return;
+
+      for (let i = 0; i < pending.length; i += FOLDER_PREVIEW_CHUNK_SIZE) {
+        if (navToken !== _navLoadToken || normRelPathClient(currentPath) !== normPath) return;
+        const chunk = pending.slice(i, i + FOLDER_PREVIEW_CHUNK_SIZE);
+        const paths = chunk.map(d => d.rel_path);
+        try {
+          const res = await api("/api/fs/folder-previews", {
+            method: "POST",
+            skipCacheInvalidation: true,
+            body: JSON.stringify({ paths })
+          });
+          if (navToken !== _navLoadToken || normRelPathClient(currentPath) !== normPath) return;
+          const previews = res?.previews || {};
+          for (const d of chunk) {
+            const dto = previews[d.rel_path];
+            if (!dto) continue;
+            d.preview_thumbs = Array.isArray(dto.preview_thumbs) ? dto.preview_thumbs : [];
+            d.item_count = Number(dto.item_count) || 0;
+            updateFolderCardPreviewInPlace(d);
+          }
+        } catch (_) {}
+      }
+    }
+
+    initApp();
       } catch (e) {
         errEl.textContent = e.message || "Mật khẩu không đúng!";
         errEl.classList.remove("hidden");
@@ -4423,11 +5465,7 @@
         window.addEventListener("keydown", (e) => {
           if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
             e.preventDefault();
-            const sInp = document.getElementById("searchInput");
-            if (sInp) {
-              sInp.focus();
-              sInp.select();
-            }
+            toggleCommandPalette();
             return;
           }
 
@@ -4520,8 +5558,11 @@
       safeCreateIcons();
       try {
         loadFolderTree().catch(() => {});
+        loadPinnedFolders().catch(() => {});
+        refreshIndexedCount().catch(() => {});
         updateRecentFilesWidgets(false).catch(() => {});
         refreshSidebarTrashCount().catch(() => {});
+        initDesktopHoverCard();
         const urlParams = new URLSearchParams(window.location.search);
         const initialPath = urlParams.get("path") || "";
         const initialUrl = initialPath ? `${window.location.pathname}?path=${encodeURIComponent(initialPath)}` : window.location.pathname;
@@ -4529,8 +5570,10 @@
           history.replaceState({ path: initialPath }, "", initialUrl);
         } catch (_) {}
         await Promise.all([loadSystemInfo(), loadTags(), navigateTo(initialPath, false, false)]);
+        renderFolderTabs();
         safeCreateIcons(document.getElementById("sidebar"));
         safeCreateIcons(document.getElementById("breadcrumb"));
+        safeCreateIcons(document.getElementById("folderTabsBar"));
       } catch (e) { }
     }
 
@@ -4539,12 +5582,16 @@
       if (window.i18n) window.i18n.applyAll();
       renderBreadcrumb(currentPath);
       renderFiles(currentItems);
+      renderPinnedFolders();
+      renderFolderTabs();
       updateSelectionBar();
       loadSystemInfo().catch(() => {});
+      refreshIndexedCount().catch(() => {});
       loadTags().catch(() => {});
       safeCreateIcons(document.getElementById("sidebar"));
       safeCreateIcons(document.getElementById("breadcrumb"));
       safeCreateIcons(document.getElementById("selectionBar"));
+      safeCreateIcons(document.getElementById("folderTabsBar"));
 
       // Đồng bộ hai chiều Ngôn ngữ sang Bảng điều khiển Desktop
       if (newLang && AUTH_TOKEN) {
@@ -4626,8 +5673,8 @@
       const pct = Math.min(100, Math.round(((total - free) / (total || 1)) * 100));
       const ratioEl = document.getElementById("sidebarDiskRatio");
       if (ratioEl) ratioEl.textContent = `${used} / ${total} GB (${pct}%)`;
-      const barEl = document.getElementById("sidebarDiskBar");
-      if (barEl) barEl.style.width = pct + "%";
+      const fillEl = document.getElementById("storageProgressFill") || document.getElementById("sidebarDiskBar");
+      if (fillEl) fillEl.style.width = pct + "%";
       const dsEl = document.getElementById("diskStatus");
       if (dsEl) dsEl.textContent = `${info.root_dir} • ${t("disk_free", "Trống")} ${info.disk_free_gb}/${info.disk_total_gb} GB`;
     }
@@ -5040,6 +6087,7 @@
       btn.innerHTML = `<i data-lucide="refresh-cw" class="w-3 h-3"></i> <span data-i18n="scan_disk">${t("scan_disk", "Quét ổ cứng")}</span>`;
       await loadSystemInfo();
       await loadTags();
+      refreshIndexedCount().catch(() => {});
       updateRecentFilesWidgets(true).catch(() => {});
       safeCreateIcons(btn);
     }
@@ -5089,7 +6137,7 @@
       const modals = [
         "loginModal", "firewallModal", "shareModal", "sharesManagerModal",
         "trashModal", "tagModal", "swipeTagModal", "moveModal", "uploadChoiceModal",
-        "shortcutsModal", "customInputModal", "customConfirmModal"
+        "shortcutsModal", "commandPaletteModal", "customInputModal", "customConfirmModal"
       ];
       return modals.some(id => {
         const el = document.getElementById(id);
@@ -5665,6 +6713,9 @@
 
       // 4. Kiểm tra Instant In-Memory Cache (0ms - không hiển thị skeleton nhấp nháy)
       const normPath = String(relPath || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+      syncActiveFolderTab(normPath);
+      renderPinnedFolders();
+      hideHoverCard();
       const cachedEntry = folderDataCache.get(normPath);
       const isCacheValid = cachedEntry && (Date.now() - cachedEntry.timestamp < FOLDER_CACHE_TTL);
 
@@ -5676,6 +6727,7 @@
         syncFolderTreeActive(relPath);
         updateNavHistoryButtons();
         restoreFolderScrollPosition(relPath);
+        maybeFetchLazyFolderPreviews(currentItems, normPath, navToken).catch(() => {});
         return;
       }
 
@@ -5699,6 +6751,7 @@
         syncFolderTreeActive(relPath);
         updateNavHistoryButtons();
         restoreFolderScrollPosition(relPath);
+        maybeFetchLazyFolderPreviews(currentItems, normPath, navToken).catch(() => {});
       } catch (err) {
         clearTimeout(skelTimer);
         if (navToken !== _navLoadToken) return;
@@ -5707,6 +6760,10 @@
         renderBreadcrumb(relPath);
         renderFiles([], { error: true });
       }
+    }
+
+    function loadDir(relPath, addToHistory = true, pushBrowserState = true) {
+      return navigateTo(relPath, addToHistory, pushBrowserState);
     }
 
     let _navLoadToken = 0;
@@ -8123,6 +9180,26 @@
         header.innerHTML = `<span class="shrink-0">${icon}</span> <span class="truncate" title="${escapeHtml(fileName)}">${escapeHtml(fileName)}</span>`;
       }
 
+      const pinBtn = document.getElementById("itemActionPinBtn");
+      if (pinBtn) {
+        if (activeActionIsDir) {
+          pinBtn.classList.remove("hidden");
+          const pinned = isFolderPinned(relPath);
+          const pinLbl = document.getElementById("itemActionPinLabel");
+          const pinIco = document.getElementById("itemActionPinIcon");
+          if (pinLbl) pinLbl.textContent = pinned ? t("unpin_folder", "Bỏ ghim") : t("pin_folder", "Ghim lên Truy cập nhanh");
+          if (pinIco) {
+            const wrap = document.createElement("span");
+            wrap.id = "itemActionPinIcon";
+            wrap.className = "shrink-0 inline-flex items-center";
+            wrap.innerHTML = iconSvg(pinned ? "pin-off" : "pin", "w-4 h-4 text-[#d4a359] group-hover:scale-105 transition");
+            pinIco.replaceWith(wrap);
+          }
+        } else {
+          pinBtn.classList.add("hidden");
+        }
+      }
+
       const lastSlash = relPath.lastIndexOf("/");
       const parentDir = lastSlash !== -1 ? relPath.substring(0, lastSlash) : "";
       const locatePathEl = document.getElementById("itemActionLocatePath");
@@ -8281,6 +9358,15 @@
           e.preventDefault();
           e.stopPropagation();
           closeEditTagModal();
+          return;
+        }
+
+        // 1B. HyperSearch Command Palette (z-265)
+        const cmdModal = document.getElementById("commandPaletteModal");
+        if (cmdModal && !cmdModal.classList.contains("hidden")) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeCommandPalette();
           return;
         }
 
@@ -10395,6 +11481,655 @@
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("/sw.js").catch(() => {});
       });
+    }
+
+    // =====================================================================
+    // PHASE 2: PINNED FOLDERS, HYPERSEARCH (CTRL+K), HOVER CARD, TABS & LAZY PREVIEWS
+    // =====================================================================
+    let pinnedFolders = [];
+    let openTabs = [{ id: 1, path: "", label: "" }];
+    let activeTabId = 1;
+    let _nextTabId = 2;
+    const MAX_FOLDER_TABS = 6;
+    const FOLDER_PREVIEW_CHUNK_SIZE = 40;
+
+    function normRelPathClient(p) {
+      return String(p || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+    }
+
+    function isFolderPinned(relPath) {
+      const norm = normRelPathClient(relPath);
+      return pinnedFolders.some(item => normRelPathClient(item.rel_path) === norm);
+    }
+
+    function renderPinnedFolders() {
+      const listEl = document.getElementById("pinnedFoldersList");
+      const countEl = document.getElementById("pinnedFoldersCount");
+      if (countEl) countEl.textContent = String(pinnedFolders.length);
+      if (!listEl) return;
+
+      if (!pinnedFolders.length) {
+        listEl.innerHTML = `<div class="text-[11px] text-[#9e988f] px-2 py-1 italic">${escapeHtml(t("pinned_empty", "Chưa có thư mục ghim"))}</div>`;
+        return;
+      }
+
+      const activeNorm = normRelPathClient(currentPath);
+      listEl.innerHTML = pinnedFolders.map(item => {
+        const norm = normRelPathClient(item.rel_path);
+        const escPath = norm.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        const isActive = activeNorm && activeNorm === norm;
+        const missing = item.exists === false;
+        const label = item.label || norm.split("/").pop() || norm;
+        return `
+        <div class="pinned-folder-row ${isActive ? "active-pinned" : ""} ${missing ? "opacity-60" : ""}">
+          <button type="button" onclick="loadDir('${escPath}')" title="${escapeHtml(norm)}"
+            class="flex-1 min-w-0 flex items-center gap-2 text-left text-xs font-medium truncate">
+            ${iconSvg("folder", `w-3.5 h-3.5 shrink-0 ${isActive ? "text-[#d4a359]" : "text-[#d4a359]/85"}`)}
+            <span class="truncate">${escapeHtml(label)}</span>
+            ${missing ? `<span class="text-[10px] text-rose-400 shrink-0">(${escapeHtml(t("pinned_missing", "Không tồn tại"))})</span>` : ""}
+          </button>
+          <button type="button" onclick="event.stopPropagation(); unpinFolder('${escPath}')"
+            class="pinned-unpin-btn shrink-0" title="${escapeHtml(t("unpin_folder", "Bỏ ghim"))}" aria-label="${escapeHtml(t("unpin_folder", "Bỏ ghim"))}">
+            ${iconSvg("x", "w-3 h-3")}
+          </button>
+        </div>`;
+      }).join("");
+    }
+
+    async function loadPinnedFolders() {
+      try {
+        const data = await api("/api/fs/pinned");
+        pinnedFolders = Array.isArray(data?.items) ? data.items : [];
+        renderPinnedFolders();
+      } catch (_) {}
+    }
+
+    async function pinFolder(relPath, label = "") {
+      const norm = normRelPathClient(relPath);
+      if (!norm) return;
+      const data = await api("/api/fs/pinned", {
+        method: "POST",
+        skipCacheInvalidation: true,
+        body: JSON.stringify({ rel_path: norm, label: label || "" })
+      });
+      pinnedFolders = Array.isArray(data?.items) ? data.items : [];
+      renderPinnedFolders();
+      if (typeof showToast === "function") showToast(t("pinned_added", "Đã ghim lên Truy cập nhanh"), "success");
+    }
+
+    async function unpinFolder(relPath) {
+      const norm = normRelPathClient(relPath);
+      const data = await api(`/api/fs/pinned?path=${encodeURIComponent(norm)}`, {
+        method: "DELETE",
+        skipCacheInvalidation: true
+      });
+      pinnedFolders = Array.isArray(data?.items) ? data.items : [];
+      renderPinnedFolders();
+      if (typeof showToast === "function") showToast(t("pinned_removed", "Đã bỏ ghim thư mục"), "info");
+    }
+
+    async function togglePinActiveFolder() {
+      const targetRel = activeActionRelPath;
+      const targetName = activeActionFileName;
+      closeItemActionMenu();
+      if (!targetRel || !activeActionIsDir) return;
+      if (isFolderPinned(targetRel)) {
+        await unpinFolder(targetRel);
+      } else {
+        await pinFolder(targetRel, targetName || "");
+      }
+    }
+
+    // --- Storage Card Indexed Count ---
+    function updateSidebarIndexedCount(total) {
+      const badge = document.getElementById("sidebarIndexedCount");
+      if (!badge || typeof total !== "number" || !Number.isFinite(total)) return;
+      badge.textContent = `${total.toLocaleString()} ${t("items_count", "mục")}`;
+    }
+
+    async function refreshIndexedCount() {
+      try {
+        const headers = { "ngrok-skip-browser-warning": "true" };
+        if (AUTH_TOKEN) headers["Authorization"] = `Bearer ${AUTH_TOKEN}`;
+        const res = await fetch("/api/search/instant?q=&limit=1", { headers, credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data?.total_indexed === "number") {
+          updateSidebarIndexedCount(data.total_indexed);
+        }
+      } catch (_) {}
+    }
+
+    // --- HyperSearch Command Palette (Ctrl+K / Cmd+K) ---
+    let _cmdPaletteDebounce = null;
+    let _cmdPaletteSeq = 0;
+    let _cmdPaletteItems = [];
+    let _cmdPaletteActiveIdx = -1;
+    let _cmdPaletteLastFocus = null;
+
+    function truncateMiddleFilename(name, maxLen = 44) {
+      const str = String(name || "");
+      if (str.length <= maxLen || maxLen < 8) return str;
+      const lastDot = str.lastIndexOf(".");
+      const hasExt = lastDot > 0 && lastDot < str.length - 1 && (str.length - lastDot) <= 10;
+      const ext = hasExt ? str.slice(lastDot) : "";
+      const base = hasExt ? str.slice(0, lastDot) : str;
+      const avail = maxLen - ext.length - 1;
+      if (avail < 4) return str.slice(0, maxLen - 1) + "…";
+      const headLen = Math.ceil(avail * 0.6);
+      const tailLen = Math.floor(avail * 0.4);
+      return `${base.slice(0, headLen)}…${tailLen > 0 ? base.slice(base.length - tailLen) : ""}${ext}`;
+    }
+
+    function openCommandPalette() {
+      const modal = document.getElementById("commandPaletteModal");
+      const inp = document.getElementById("cmdPaletteInput");
+      if (!modal || !inp) return;
+      hideHoverCard();
+      _cmdPaletteLastFocus = document.activeElement;
+      modal.classList.remove("hidden");
+      safeCreateIcons(modal);
+      inp.focus();
+      inp.select();
+      fetchInstantSearch(inp.value.trim());
+    }
+
+    function closeCommandPalette() {
+      const modal = document.getElementById("commandPaletteModal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      clearTimeout(_cmdPaletteDebounce);
+      const restoreEl = _cmdPaletteLastFocus;
+      _cmdPaletteLastFocus = null;
+      if (restoreEl && typeof restoreEl.focus === "function" && document.contains(restoreEl)) {
+        try { restoreEl.focus(); } catch (_) {}
+      }
+    }
+
+    function toggleCommandPalette() {
+      const modal = document.getElementById("commandPaletteModal");
+      if (modal && !modal.classList.contains("hidden")) {
+        closeCommandPalette();
+      } else {
+        openCommandPalette();
+      }
+    }
+
+    function onCmdPaletteInput() {
+      const inp = document.getElementById("cmdPaletteInput");
+      const q = inp ? inp.value.trim() : "";
+      clearTimeout(_cmdPaletteDebounce);
+      _cmdPaletteDebounce = setTimeout(() => {
+        fetchInstantSearch(q);
+      }, 120);
+    }
+
+    async function fetchInstantSearch(q) {
+      const seq = ++_cmdPaletteSeq;
+      try {
+        const data = await api(`/api/search/instant?q=${encodeURIComponent(q)}&limit=12`, { skipCacheInvalidation: true });
+        if (seq !== _cmdPaletteSeq) return;
+        if (typeof data?.total_indexed === "number") {
+          updateSidebarIndexedCount(data.total_indexed);
+        }
+        renderCmdPaletteResults(data, q);
+      } catch (_) {}
+    }
+
+    function renderCmdPaletteResults(data, query) {
+      const container = document.getElementById("cmdPaletteResults");
+      const statsEl = document.getElementById("cmdPaletteStats");
+      const inp = document.getElementById("cmdPaletteInput");
+      if (!container) return;
+
+      const totalIndexed = Number(data?.total_indexed || 0);
+      const elapsedMs = typeof data?.elapsed_ms === "number" ? data.elapsed_ms.toFixed(1) : "0.0";
+      if (statsEl) {
+        statsEl.textContent = `${t("cmd_indexed_badge", "{count} mục đã lập chỉ mục", { count: totalIndexed.toLocaleString() })} • ${elapsedMs} ms`;
+      }
+
+      const folders = Array.isArray(data?.folders) ? data.folders : [];
+      const files = Array.isArray(data?.files) ? data.files : [];
+      const tags = Array.isArray(data?.tags) ? data.tags : [];
+
+      _cmdPaletteItems = [];
+      let html = "";
+
+      const renderGroup = (title, rowsHtml) => `
+        <div>
+          <div class="cmd-group-header">${escapeHtml(title)}</div>
+          <div class="space-y-0.5">${rowsHtml}</div>
+        </div>`;
+
+      if (folders.length > 0) {
+        const rows = folders.map(f => {
+          const idx = _cmdPaletteItems.length;
+          _cmdPaletteItems.push({ kind: "folder", item: f });
+          const dispName = truncateMiddleFilename(f.name, 42);
+          return `
+            <button type="button" id="cmdOpt_${idx}" role="option" aria-selected="false" data-cmd-idx="${idx}"
+              onclick="activateCmdPaletteItem(${idx})"
+              class="cmd-result-item">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${iconSvg("folder", "w-4 h-4 text-[#d4a359] shrink-0")}
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold truncate" title="${escapeHtml(f.name)}">${escapeHtml(dispName)}</div>
+                  <div class="text-[10px] font-mono text-[#9e988f] truncate">${escapeHtml(f.rel_path || "/")}</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-mono text-[#d4a359] shrink-0">DIR</span>
+            </button>`;
+        }).join("");
+        html += renderGroup(t("cmd_group_folders", "Thư mục"), rows);
+      }
+
+      if (files.length > 0) {
+        const iconMap = { video: "film", image: "image", audio: "music", file: "file" };
+        const rows = files.map(f => {
+          const idx = _cmdPaletteItems.length;
+          _cmdPaletteItems.push({ kind: "file", item: f });
+          const dispName = truncateMiddleFilename(f.name, 44);
+          return `
+            <button type="button" id="cmdOpt_${idx}" role="option" aria-selected="false" data-cmd-idx="${idx}"
+              onclick="activateCmdPaletteItem(${idx})"
+              class="cmd-result-item">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${iconSvg(iconMap[f.media_type] || "file", "w-4 h-4 text-[#d4a359] shrink-0")}
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold truncate" title="${escapeHtml(f.name)}">${escapeHtml(dispName)}</div>
+                  <div class="text-[10px] font-mono text-[#9e988f] truncate">${escapeHtml(f.rel_path)}</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-mono text-[#9e988f] tabular-nums shrink-0">${formatBytes(f.size)}</span>
+            </button>`;
+        }).join("");
+        html += renderGroup(t("cmd_group_files", "Tệp Media"), rows);
+      }
+
+      if (tags.length > 0) {
+        const rows = tags.map(tag => {
+          const idx = _cmdPaletteItems.length;
+          _cmdPaletteItems.push({ kind: "tag", item: tag });
+          const safeColor = ensureContrastSafeTagColor(tag.color);
+          return `
+            <button type="button" id="cmdOpt_${idx}" role="option" aria-selected="false" data-cmd-idx="${idx}"
+              onclick="activateCmdPaletteItem(${idx})"
+              class="cmd-result-item">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold text-white shrink-0" style="background:${safeColor}">#${escapeHtml(tag.name)}</span>
+              </div>
+              <span class="text-[10px] font-mono text-[#d4a359] tabular-nums shrink-0">${tag.count || 0} ${t("items_count", "mục")}</span>
+            </button>`;
+        }).join("");
+        html += renderGroup(t("cmd_group_tags", "#Tags"), rows);
+      }
+
+      if (!html) {
+        const emptyMsg = query
+          ? t("cmd_no_results", "Không tìm thấy kết quả phù hợp")
+          : t("cmd_empty_hint", "Gõ từ khóa hoặc #tag để tìm tức thì...");
+        html = `<div class="py-10 text-center text-xs text-[#9e988f] flex flex-col items-center gap-2">
+          ${iconSvg("search", "w-6 h-6 text-[#d4a359]/60")}
+          <span>${escapeHtml(emptyMsg)}</span>
+        </div>`;
+        _cmdPaletteActiveIdx = -1;
+        if (inp) inp.setAttribute("aria-activedescendant", "");
+      } else {
+        _cmdPaletteActiveIdx = 0;
+      }
+
+      container.innerHTML = html;
+      updateCmdPaletteSelectionUI();
+    }
+
+    function updateCmdPaletteSelectionUI() {
+      const inp = document.getElementById("cmdPaletteInput");
+      const container = document.getElementById("cmdPaletteResults");
+      if (!container) return;
+      const rows = container.querySelectorAll("[data-cmd-idx]");
+      let activeEl = null;
+      rows.forEach(el => {
+        const idx = Number(el.getAttribute("data-cmd-idx"));
+        const isAct = idx === _cmdPaletteActiveIdx;
+        el.classList.toggle("cmd-active", isAct);
+        el.setAttribute("aria-selected", isAct ? "true" : "false");
+        if (isAct) activeEl = el;
+      });
+      if (inp) {
+        inp.setAttribute("aria-activedescendant", activeEl ? activeEl.id : "");
+      }
+      if (activeEl && typeof activeEl.scrollIntoView === "function") {
+        activeEl.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    function moveCmdPaletteSelection(delta) {
+      if (!_cmdPaletteItems.length) return;
+      if (_cmdPaletteActiveIdx < 0) {
+        _cmdPaletteActiveIdx = 0;
+      } else {
+        _cmdPaletteActiveIdx = (_cmdPaletteActiveIdx + delta + _cmdPaletteItems.length) % _cmdPaletteItems.length;
+      }
+      updateCmdPaletteSelectionUI();
+    }
+
+    function onCmdPaletteKeyDown(e) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        moveCmdPaletteSelection(1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        moveCmdPaletteSelection(-1);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (_cmdPaletteActiveIdx >= 0 && _cmdPaletteActiveIdx < _cmdPaletteItems.length) {
+          activateCmdPaletteItem(_cmdPaletteActiveIdx);
+        }
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCommandPalette();
+      }
+    }
+
+    async function activateCmdPaletteItem(idx) {
+      const entry = _cmdPaletteItems[idx];
+      if (!entry) return;
+      closeCommandPalette();
+
+      if (entry.kind === "folder") {
+        await loadDir(entry.item.rel_path);
+        return;
+      }
+
+      if (entry.kind === "tag") {
+        const sInp = document.getElementById("searchInput");
+        if (sInp) sInp.value = "";
+        const mEl = document.getElementById("exifMonthSelect");
+        if (mEl) mEl.value = "";
+        const cEl = document.getElementById("exifCameraSelect");
+        if (cEl) cEl.value = "";
+        selectedMediaType = "";
+        updateMediaFilterPillsUI("");
+        selectedTagIds.clear();
+        selectedTagIds.add(entry.item.id);
+        await loadTags();
+        await runSearch();
+        return;
+      }
+
+      if (entry.kind === "file") {
+        const normRel = normRelPathClient(entry.item.rel_path);
+        const lastSlash = normRel.lastIndexOf("/");
+        const parentDir = lastSlash !== -1 ? normRel.substring(0, lastSlash) : "";
+        await loadDir(parentDir);
+        ensureItemRendered(normRel);
+        const matched = currentItems.find(x => normRelPathClient(x.rel_path) === normRel);
+        if (matched) {
+          const playIdx = orderedPlayableItems.findIndex(x => normRelPathClient(x.rel_path) === normRel);
+          currentLightboxIdx = playIdx >= 0 ? playIdx : 0;
+          openLightbox(matched);
+        }
+      }
+    }
+
+    // --- Desktop-Only Hover Card ---
+    let _hoverCardTimer = null;
+    let _hoverCardPath = null;
+    let _hoverCardInitialized = false;
+
+    function hideHoverCard() {
+      clearTimeout(_hoverCardTimer);
+      _hoverCardTimer = null;
+      _hoverCardPath = null;
+      const hc = document.getElementById("eclipseHoverCard");
+      if (hc) {
+        hc.classList.add("hidden");
+        hc.setAttribute("aria-hidden", "true");
+      }
+    }
+
+    function showHoverCardForElement(cardEl, item) {
+      const hc = document.getElementById("eclipseHoverCard");
+      if (!hc || !cardEl || !item) return;
+      if (isAnyModalOrLightboxOpen()) return;
+
+      const normPath = normRelPathClient(item.rel_path);
+      const mtimeText = item.mtime ? new Date(Number(item.mtime) * 1000).toLocaleString() : "";
+      const dateLine = [item.exif_date, mtimeText].filter(Boolean)[0] || "—";
+      const sizeOrCount = item.is_dir
+        ? `${Number(item.item_count) || 0} ${t("items_count", "mục")}`
+        : formatBytes(item.size);
+      const tagsHtml = (item.tags || []).slice(0, 6).map(tag =>
+        `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style="background:${ensureContrastSafeTagColor(tag.color)}">#${escapeHtml(tag.name)}</span>`
+      ).join("");
+
+      hc.innerHTML = `
+        <div class="space-y-1.5 text-xs">
+          <div class="flex items-start gap-2">
+            <span class="mt-0.5 shrink-0">${iconSvg(item.is_dir ? "folder" : (item.media_type === "video" ? "film" : (item.media_type === "audio" ? "music" : "image")), "w-4 h-4 text-[#d4a359]")}</span>
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-[#f5ede0] break-words leading-snug">${escapeHtml(item.name)}</div>
+              <div class="text-[10px] font-mono text-[#9e988f] break-all mt-0.5">/${escapeHtml(normPath)}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-white/10 text-[11px] font-mono">
+            <div><span class="text-[#9e988f] block text-[10px]">${item.is_dir ? "Items" : "Size"}</span><span class="text-[#d4a359] font-semibold">${escapeHtml(sizeOrCount)}</span></div>
+            <div><span class="text-[#9e988f] block text-[10px]">${item.exif_date ? "EXIF" : "Modified"}</span><span class="text-[#e2ded6] truncate block">${escapeHtml(dateLine)}</span></div>
+          </div>
+          ${item.exif_camera ? `<div class="text-[10px] font-mono text-[#9e988f] truncate">${iconSvg("camera", "w-3 h-3 inline mr-1 text-[#d4a359]")}${escapeHtml(item.exif_camera)}</div>` : ""}
+          ${tagsHtml ? `<div class="flex flex-wrap gap-1 pt-1 border-t border-white/10">${tagsHtml}</div>` : ""}
+        </div>`;
+
+      hc.classList.remove("hidden");
+      hc.setAttribute("aria-hidden", "false");
+
+      const rect = cardEl.getBoundingClientRect();
+      const cardW = hc.offsetWidth || 304;
+      const cardH = hc.offsetHeight || 140;
+      const margin = 12;
+
+      let left = rect.right + 10;
+      if (left + cardW > window.innerWidth - margin) {
+        left = rect.left - cardW - 10;
+      }
+      if (left < margin) {
+        left = Math.min(window.innerWidth - cardW - margin, Math.max(margin, rect.left));
+      }
+      let top = rect.top;
+      if (top + cardH > window.innerHeight - margin) {
+        top = window.innerHeight - cardH - margin;
+      }
+      if (top < margin) top = margin;
+
+      hc.style.left = `${Math.round(left)}px`;
+      hc.style.top = `${Math.round(top)}px`;
+    }
+
+    function initDesktopHoverCard() {
+      if (_hoverCardInitialized) return;
+      _hoverCardInitialized = true;
+      const finePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+      if (!finePointer) return;
+
+      const fc = document.getElementById("fileContainer");
+      if (!fc) return;
+
+      fc.addEventListener("pointerover", (e) => {
+        if (e.pointerType && e.pointerType !== "mouse") return;
+        const card = e.target.closest(".media-card[data-item-path], .media-row[data-item-path]");
+        if (!card) return;
+        const rel = card.getAttribute("data-item-path");
+        if (!rel || rel === _hoverCardPath) return;
+        hideHoverCard();
+        _hoverCardPath = rel;
+        _hoverCardTimer = setTimeout(() => {
+          if (_hoverCardPath !== rel || isAnyModalOrLightboxOpen() || dragState.active) return;
+          const item = currentItems.find(x => normRelPathClient(x.rel_path) === normRelPathClient(rel));
+          if (item && document.contains(card)) {
+            showHoverCardForElement(card, item);
+          }
+        }, 420);
+      });
+
+      fc.addEventListener("pointerout", (e) => {
+        const card = e.target.closest(".media-card[data-item-path], .media-row[data-item-path]");
+        if (!card) return;
+        if (e.relatedTarget && card.contains(e.relatedTarget)) return;
+        hideHoverCard();
+      });
+
+      fc.addEventListener("scroll", hideHoverCard, { passive: true });
+      fc.addEventListener("pointerdown", hideHoverCard);
+      window.addEventListener("blur", hideHoverCard);
+    }
+
+    // --- Multi-Tab Folder Strip (Up to 6 Tabs) ---
+    function getFolderTabLabel(relPath) {
+      const norm = normRelPathClient(relPath);
+      if (!norm) return t("tab_root_name", "Gốc");
+      const parts = norm.split("/");
+      return parts[parts.length - 1] || norm;
+    }
+
+    function syncActiveFolderTab(relPath) {
+      const norm = normRelPathClient(relPath);
+      let active = openTabs.find(tb => tb.id === activeTabId);
+      if (!active && openTabs.length > 0) {
+        active = openTabs[0];
+        activeTabId = active.id;
+      }
+      if (active) {
+        active.path = norm;
+        active.label = getFolderTabLabel(norm);
+      }
+      renderFolderTabs();
+    }
+
+    function renderFolderTabs() {
+      const bar = document.getElementById("folderTabsBar");
+      const list = document.getElementById("folderTabsList");
+      const newBtn = document.getElementById("newFolderTabBtn");
+      if (!bar || !list) return;
+
+      list.innerHTML = openTabs.map(tab => {
+        const isActive = tab.id === activeTabId;
+        const label = tab.label || getFolderTabLabel(tab.path);
+        return `
+          <div role="tab" aria-selected="${isActive ? "true" : "false"}"
+            onclick="switchFolderTab(${tab.id})"
+            title="${escapeHtml(tab.path ? "/" + tab.path : "/")}"
+            class="folder-tab-pill ${isActive ? "active" : ""}">
+            ${iconSvg(tab.path ? "folder" : "hard-drive", "w-3 h-3 shrink-0")}
+            <span class="truncate">${escapeHtml(label)}</span>
+            ${openTabs.length > 1 ? `<button type="button" onclick="closeFolderTab(${tab.id}, event)" class="folder-tab-close shrink-0" aria-label="${escapeHtml(t("tab_close", "Đóng tab"))}">${iconSvg("x", "w-3 h-3")}</button>` : ""}
+          </div>`;
+      }).join("");
+
+      if (newBtn) {
+        newBtn.disabled = openTabs.length >= MAX_FOLDER_TABS;
+        newBtn.classList.toggle("opacity-40", openTabs.length >= MAX_FOLDER_TABS);
+      }
+    }
+
+    function openNewFolderTab(targetPath) {
+      if (openTabs.length >= MAX_FOLDER_TABS) {
+        if (typeof showToast === "function") showToast(t("tab_limit_reached", "Tối đa 6 tab thư mục"), "warning");
+        return;
+      }
+      const nextPath = normRelPathClient(typeof targetPath === "string" ? targetPath : currentPath);
+      const id = _nextTabId++;
+      openTabs.push({ id, path: nextPath, label: getFolderTabLabel(nextPath) });
+      activeTabId = id;
+      renderFolderTabs();
+      loadDir(nextPath, false, true);
+    }
+
+    function switchFolderTab(tabId) {
+      const target = openTabs.find(tb => tb.id === tabId);
+      if (!target) return;
+      if (target.id === activeTabId && normRelPathClient(currentPath) === normRelPathClient(target.path)) return;
+      activeTabId = target.id;
+      renderFolderTabs();
+      loadDir(target.path, true, true);
+    }
+
+    function closeFolderTab(tabId, event) {
+      if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+      if (openTabs.length <= 1) return;
+      const idx = openTabs.findIndex(tb => tb.id === tabId);
+      if (idx === -1) return;
+      const wasActive = openTabs[idx].id === activeTabId;
+      openTabs.splice(idx, 1);
+      if (wasActive) {
+        const nextTab = openTabs[Math.min(idx, openTabs.length - 1)];
+        activeTabId = nextTab.id;
+        renderFolderTabs();
+        loadDir(nextTab.path, false, true);
+      } else {
+        renderFolderTabs();
+      }
+    }
+
+    // --- Lazy Folder Previews (>40 subdirectories) ---
+    function updateFolderCardPreviewInPlace(item) {
+      if (!item) return;
+      const el = findItemElement(item.rel_path);
+      if (!el) return;
+
+      if (el.classList.contains("media-card")) {
+        const stageHost = el.querySelector(".h-40");
+        const oldStage = stageHost ? stageHost.querySelector(".thumb-stage") : null;
+        if (oldStage && Array.isArray(item.preview_thumbs) && item.preview_thumbs.length > 0) {
+          oldStage.outerHTML = renderFolderPreviewBox(item);
+        }
+        const countText = `${Number(item.item_count) || 0} ${t("items_count", "mục")}`;
+        const pillEl = el.querySelector(".exif-hover-reveal span:last-child");
+        if (pillEl) pillEl.textContent = countText;
+        const captionCountEl = el.querySelector(".card-caption-zone > div:nth-child(2) > span:first-child");
+        if (captionCountEl) captionCountEl.textContent = countText;
+      } else if (el.classList.contains("media-row")) {
+        const subEl = el.querySelector("p.font-mono");
+        if (subEl) {
+          subEl.textContent = `${Number(item.item_count) || 0} mục bên trong`;
+        }
+      }
+    }
+
+    async function maybeFetchLazyFolderPreviews(items, normPath, navToken) {
+      const dirItems = (items || []).filter(it => it && it.is_dir);
+      if (dirItems.length <= 40) return;
+
+      const pending = dirItems.filter(it =>
+        (!Array.isArray(it.preview_thumbs) || it.preview_thumbs.length === 0) &&
+        (Number(it.item_count) || 0) === 0
+      );
+      if (!pending.length) return;
+
+      for (let i = 0; i < pending.length; i += FOLDER_PREVIEW_CHUNK_SIZE) {
+        if (navToken !== _navLoadToken || normRelPathClient(currentPath) !== normPath) return;
+        const chunk = pending.slice(i, i + FOLDER_PREVIEW_CHUNK_SIZE);
+        const paths = chunk.map(d => d.rel_path);
+        try {
+          const res = await api("/api/fs/folder-previews", {
+            method: "POST",
+            skipCacheInvalidation: true,
+            body: JSON.stringify({ paths })
+          });
+          if (navToken !== _navLoadToken || normRelPathClient(currentPath) !== normPath) return;
+          const previews = res?.previews || {};
+          for (const d of chunk) {
+            const dto = previews[d.rel_path];
+            if (!dto) continue;
+            d.preview_thumbs = Array.isArray(dto.preview_thumbs) ? dto.preview_thumbs : [];
+            d.item_count = Number(dto.item_count) || 0;
+            updateFolderCardPreviewInPlace(d);
+          }
+        } catch (_) {}
+      }
     }
 
     initApp();

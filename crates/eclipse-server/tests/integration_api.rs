@@ -2043,3 +2043,298 @@ async fn test_windows_lnk_shortcut_list_tree_and_media_stream() {
     .unwrap();
     assert!(sub_body.contains("Shortcut Sub"));
 }
+
+#[tokio::test]
+async fn test_instant_search_pinned_folders_and_lazy_folder_previews() {
+    let fx = TempFixture::new("phase1_fast_idx");
+    let (state, app) = setup_app(&fx, "");
+    let token = login_token(&app).await;
+
+    // 1. Seed DB rows & tags while clearing NameIndex to verify lazy rebuild_from_db
+    state
+        .db
+        .with_conn(|conn| {
+            eclipse_core::db::run_full_sync(conn, &fx.root)?;
+            conn.execute(
+                "INSERT INTO tags (id, name, color) VALUES (1, 'VacationTag', '#2563eb')",
+                [],
+            )?;
+            conn.execute(
+                "INSERT INTO tags (id, name, color) VALUES (2, 'Portrait', '#059669')",
+                [],
+            )?;
+            conn.execute(
+                "INSERT INTO file_tags (rel_path, tag_id) VALUES ('vacation/clip.png', 1)",
+                [],
+            )?;
+            // Seed one invalid and one empty pinned entry in settings to ensure GET filters them
+            eclipse_core::db::set_setting(
+                conn,
+                "pinned_folders_json",
+                r#"[{"rel_path":"","label":"empty"},{"rel_path":"../escape","label":"bad"}]"#,
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    {
+        let mut idx = state.name_index.write().unwrap();
+        idx.clear();
+        assert!(idx.is_empty());
+    }
+
+    // 2. /api/search/instant lazily rebuilds NameIndex and returns folders/files/tags
+    let instant_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/search/instant?q=vacation&limit=10")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(instant_r.status(), StatusCode::OK);
+    let instant_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(instant_r.into_body(), 1024 * 64)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(instant_j["total_indexed"].as_u64().unwrap() >= 5);
+    assert!(instant_j["elapsed_ms"].as_f64().is_some());
+    assert_eq!(instant_j["folders"][0]["rel_path"], "vacation");
+    assert_eq!(instant_j["files"][0]["rel_path"], "vacation/clip.png");
+    assert_eq!(instant_j["tags"][0]["name"], "VacationTag");
+
+    // '#' query returns all tags
+    let hash_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/search/instant?q=%23&limit=10")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(hash_r.status(), StatusCode::OK);
+    let hash_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(hash_r.into_body(), 1024 * 64)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(hash_j["tags"].as_array().unwrap().len(), 2);
+
+    // '#port' filters tags
+    let hash_port_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/search/instant?q=%23port&limit=10")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(hash_port_r.status(), StatusCode::OK);
+    let hash_port_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(hash_port_r.into_body(), 1024 * 64)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(hash_port_j["tags"].as_array().unwrap().len(), 1);
+    assert_eq!(hash_port_j["tags"][0]["name"], "Portrait");
+
+    // Mutation via /api/fs/mkdir updates NameIndex immediately
+    let mkdir_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/mkdir")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"parent_dir":"","folder_name":"InstantAlbum"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(mkdir_r.status(), StatusCode::OK);
+
+    let instant_new = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/search/instant?q=instantalbum")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let instant_new_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(instant_new.into_body(), 1024 * 64)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(instant_new_j["folders"][0]["rel_path"], "InstantAlbum");
+
+    // 3. Pinned folders CRUD: GET filters invalid/empty -> empty list
+    let pin_get_0 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/pinned")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pin_get_0.status(), StatusCode::OK);
+    let pin_get_0_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(pin_get_0.into_body(), 1024 * 16)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(pin_get_0_j["items"].as_array().unwrap().len(), 0);
+
+    // Traversal rejected
+    let pin_bad = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/pinned")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"rel_path":"../secret","label":"Bad"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pin_bad.status(), StatusCode::FORBIDDEN);
+
+    // Pin vacation & InstantAlbum
+    let pin_add = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/pinned")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"rel_path":"vacation","label":"Summer Trips"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pin_add.status(), StatusCode::OK);
+    let pin_add_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(pin_add.into_body(), 1024 * 16)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(pin_add_j["items"].as_array().unwrap().len(), 1);
+    assert_eq!(pin_add_j["items"][0]["rel_path"], "vacation");
+    assert_eq!(pin_add_j["items"][0]["label"], "Summer Trips");
+    assert_eq!(pin_add_j["items"][0]["exists"], true);
+
+    // Delete pinned folder
+    let pin_del = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/api/fs/pinned?path=vacation")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pin_del.status(), StatusCode::OK);
+    let pin_del_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(pin_del.into_body(), 1024 * 16)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(pin_del_j["items"].as_array().unwrap().len(), 0);
+
+    // 4. Non-blocking fs_list (>40 subdirectories) + POST /api/fs/folder-previews
+    let bulk_dir = fx.root.join("bulk_dirs");
+    fs::create_dir_all(&bulk_dir).unwrap();
+    let sample_png = fs::read(fx.root.join("photo.png")).unwrap();
+    for i in 1..=45 {
+        let sub = bulk_dir.join(format!("dir_{i:02}"));
+        fs::create_dir_all(&sub).unwrap();
+        if i == 1 || i == 45 {
+            fs::write(sub.join("pic.png"), &sample_png).unwrap();
+        }
+    }
+
+    let list_bulk_r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/fs/list?path=bulk_dirs")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(list_bulk_r.status(), StatusCode::OK);
+    let list_bulk_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(list_bulk_r.into_body(), 1024 * 256)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let bulk_items = list_bulk_j["items"].as_array().unwrap();
+    assert_eq!(bulk_items.len(), 45);
+    let d01 = bulk_items.iter().find(|i| i["name"] == "dir_01").unwrap();
+    assert_eq!(d01["item_count"], 1);
+    assert_eq!(d01["preview_thumbs"][0], "bulk_dirs/dir_01/pic.png");
+    let d45 = bulk_items.iter().find(|i| i["name"] == "dir_45").unwrap();
+    assert_eq!(d45["item_count"], 0);
+    assert_eq!(d45["preview_thumbs"].as_array().unwrap().len(), 0);
+
+    // Lazy load previews via POST /api/fs/folder-previews
+    let previews_r = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/fs/folder-previews")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({ "paths": ["bulk_dirs/dir_45", "bulk_dirs/dir_02"] }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(previews_r.status(), StatusCode::OK);
+    let previews_j: Value = serde_json::from_slice(
+        &axum::body::to_bytes(previews_r.into_body(), 1024 * 64)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(previews_j["previews"]["bulk_dirs/dir_45"]["item_count"], 1);
+    assert_eq!(
+        previews_j["previews"]["bulk_dirs/dir_45"]["preview_thumbs"][0],
+        "bulk_dirs/dir_45/pic.png"
+    );
+    assert_eq!(previews_j["previews"]["bulk_dirs/dir_02"]["item_count"], 0);
+}

@@ -555,6 +555,7 @@ pub async fn update_system_settings(
                 Json(json!({ "detail": format!("Không thể chuyển cơ sở dữ liệu Host mới: {e}") })),
             )
         })?;
+        state.watcher.switch_root(new_root_dir.clone());
         if state
             .sync_running
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
@@ -562,8 +563,15 @@ pub async fn update_system_settings(
         {
             let db = state.db.clone();
             let flag = state.sync_running.clone();
+            let name_index = state.name_index.clone();
             tokio::task::spawn_blocking(move || {
-                let _ = db.with_conn(|conn| run_full_sync(conn, &new_root_dir));
+                let _ = db.with_conn(|conn| {
+                    let stats = run_full_sync(conn, &new_root_dir)?;
+                    if let Ok(mut idx) = name_index.write() {
+                        let _ = idx.rebuild_from_db(conn);
+                    }
+                    Ok(stats)
+                });
                 flag.store(false, Ordering::SeqCst);
             });
         }
@@ -1385,10 +1393,14 @@ pub async fn full_index_scan(
         .unwrap_or_default();
     let db = state.db.clone();
     let sync_flag = state.sync_running.clone();
+    let name_index = state.name_index.clone();
 
     let scan_res = tokio::task::spawn_blocking(move || {
         let res = db.with_conn(|conn| {
             let stats = run_full_sync(conn, &root_dir)?;
+            if let Ok(mut idx) = name_index.write() {
+                let _ = idx.rebuild_from_db(conn);
+            }
             let total: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM files WHERE is_dir = 0",
                 [],

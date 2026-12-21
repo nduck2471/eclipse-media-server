@@ -1147,16 +1147,17 @@ impl DesktopController {
                     }
                     if let Some(r) = resolved_root {
                         cfg.update_root(r).map_err(|e| e.to_string())?;
-                        Some(cfg.db_path.clone())
+                        Some((cfg.db_path.clone(), cfg.root_dir.clone()))
                     } else {
                         None
                     }
                 };
-                if let Some(db_path) = switched_db_path {
+                if let Some((db_path, new_root)) = switched_db_path {
                     self.app_state
                         .db
                         .switch_database(&db_path)
                         .map_err(|e| e.to_string())?;
+                    self.app_state.watcher.switch_root(new_root);
                 }
 
                 self.app_state

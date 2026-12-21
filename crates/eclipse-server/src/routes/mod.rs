@@ -66,6 +66,13 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/system/ffmpeg/install", post(auth::install_ffmpeg_route))
         // Files, Trash, Tags & Search (24 routes)
         .route("/api/fs/list", get(files::fs_list))
+        .route("/api/fs/folder-previews", post(files::fs_folder_previews))
+        .route(
+            "/api/fs/pinned",
+            get(files::get_pinned_folders)
+                .post(files::pin_folder)
+                .delete(files::unpin_folder),
+        )
         .route("/api/fs/recent", get(files::fs_recent))
         .route("/api/fs/tree", get(files::fs_tree))
         .route("/api/fs/mkdir", post(files::fs_mkdir))
@@ -95,6 +102,7 @@ pub fn build_router(state: AppState) -> Router {
             post(files::batch_tag_action_for_files),
         )
         .route("/api/search", get(files::advanced_search))
+        .route("/api/search/instant", get(files::instant_search))
         // Media Thumbnail, Streaming & Subtitle (3 routes)
         .route("/api/media/thumb", get(media::get_thumbnail))
         .route("/api/media/stream", get(media::stream_media))

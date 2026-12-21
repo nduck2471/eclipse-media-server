@@ -85,8 +85,15 @@ async fn main() {
                     .unwrap_or_default();
                 let db = sync_state.db.clone();
                 let flag = sync_state.sync_running.clone();
+                let idx_state = sync_state.name_index.clone();
                 let res = tokio::task::spawn_blocking(move || {
-                    let r = db.with_conn(|conn| run_full_sync(conn, &root));
+                    let r = db.with_conn(|conn| {
+                        let stats = run_full_sync(conn, &root)?;
+                        if let Ok(mut idx) = idx_state.write() {
+                            let _ = idx.rebuild_from_db(conn);
+                        }
+                        Ok(stats)
+                    });
                     flag.store(false, Ordering::SeqCst);
                     r
                 })
