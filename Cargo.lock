@@ -1003,6 +1003,7 @@ dependencies = [
  "hex",
  "image",
  "md-5",
+ "reqwest",
  "rusqlite",
  "serde",
  "tokio",

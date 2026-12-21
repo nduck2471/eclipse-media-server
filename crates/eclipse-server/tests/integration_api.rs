@@ -406,6 +406,7 @@ async fn test_waf_dual_domain_geo_ban_and_headers() {
     let magic_url = tl_json["magic_url"].as_str().unwrap();
     let key_param = magic_url.split("key=").nth(1).unwrap();
 
+    // The short-lived pairing key must NOT work as a standing trust_key credential.
     let resp_proxy_q = app
         .clone()
         .oneshot(
@@ -417,12 +418,71 @@ async fn test_waf_dual_domain_geo_ban_and_headers() {
         )
         .await
         .unwrap();
-    assert_eq!(resp_proxy_q.status(), StatusCode::OK);
-    assert!(resp_proxy_q
+    assert_eq!(resp_proxy_q.status(), StatusCode::NOT_FOUND);
+
+    // It can only be exchanged for a per-device HttpOnly cookie via /api/auth/trust-device,
+    // and the resulting page/redirect must not carry the device token in the URL.
+    let resp_activate = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/auth/trust-device?key={key_param}"))
+                .header(header::HOST, "admin.ngrok-free.app")
+                .header(header::USER_AGENT, "Mozilla/5.0 (Windows NT 10.0) Chrome/124.0 Safari/537.36")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_activate.status(), StatusCode::OK);
+    let device_cookie = resp_activate
         .headers()
         .get_all(header::SET_COOKIE)
         .iter()
-        .any(|v| v.to_str().unwrap().starts_with("eclipse_trusted_device=")));
+        .map(|v| v.to_str().unwrap().to_string())
+        .find(|v| v.starts_with("eclipse_trusted_device="))
+        .expect("trusted device cookie must be set");
+    assert!(device_cookie.contains("HttpOnly"));
+    let activate_body = String::from_utf8(
+        axum::body::to_bytes(resp_activate.into_body(), 1024 * 64)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(!activate_body.contains("trust_key="));
+    assert!(!activate_body.contains("document.cookie"));
+    assert!(!activate_body.contains("localStorage"));
+    let cookie_pair = device_cookie.split(';').next().unwrap().to_string();
+
+    // Magic link must be single-use: reusing the same key_param must be rejected.
+    let resp_reuse = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/auth/trust-device?key={key_param}"))
+                .header(header::HOST, "admin.ngrok-free.app")
+                .header("x-forwarded-for", "203.0.113.99")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_reuse.status(), StatusCode::FORBIDDEN);
+
+    let resp_proxy_cookie = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .header(header::HOST, "admin.ngrok-free.app")
+                .header(header::COOKIE, &cookie_pair)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_proxy_cookie.status(), StatusCode::OK);
 
     // Geo-Block foreign IP (using CF-IPCountry header to avoid network dependency)
     let resp_fw = app
@@ -493,7 +553,7 @@ async fn test_waf_dual_domain_geo_ban_and_headers() {
                     .method("POST")
                     .uri("/api/auth/login")
                     .header("x-forwarded-for", "203.0.113.55")
-                    .header("x-trusted-device", key_param)
+                    .header(header::COOKIE, &cookie_pair)
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(r#"{"password":"bad"}"#))
                     .unwrap(),
@@ -607,6 +667,20 @@ async fn test_auth_2fa_devices_features_settings_and_logos() {
             .await
             .unwrap();
         assert_eq!(act.status(), StatusCode::OK);
+        if idx == 0 {
+            let reuse_code = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(format!("/api/auth/trust-device?code={code}"))
+                        .header("x-forwarded-for", "203.0.113.98")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(reuse_code.status(), StatusCode::FORBIDDEN);
+        }
     }
 
     let tl_3 = app
@@ -753,6 +827,28 @@ async fn test_auth_2fa_devices_features_settings_and_logos() {
         .await
         .unwrap();
     assert_eq!(login_with_otp.status(), StatusCode::OK);
+    let login_cookies: Vec<String> = login_with_otp
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap().to_string())
+        .collect();
+    assert!(
+        login_cookies
+            .iter()
+            .any(|c| c.starts_with("eclipse_trusted_device=") && c.contains("HttpOnly")),
+        "login with OTP must set HttpOnly eclipse_trusted_device cookie"
+    );
+    let login_json: Value = serde_json::from_slice(
+        &axum::body::to_bytes(login_with_otp.into_body(), 1024 * 16)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        login_json.get("trusted_device_token").is_none(),
+        "login JSON response must not expose trusted_device_token"
+    );
 
     let disable_2fa = app
         .clone()

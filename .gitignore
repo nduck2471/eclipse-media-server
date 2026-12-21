@@ -6,3 +6,5 @@ EclipseData/
 cloudflared.exe
 *.exe
 dist/
+eclipse-desktop.exe.WebView2/
+.github/hooks/

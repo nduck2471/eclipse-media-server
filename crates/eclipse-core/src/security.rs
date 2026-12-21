@@ -604,10 +604,13 @@ pub fn create_pairing_session(
     secret_key: &str,
     ttl_seconds: i64,
 ) -> Result<(String, String, i64), rusqlite::Error> {
-    let exp = now_unix() + 86400 * 90;
+    // The pairing key is a short-lived invitation (prefix "pk", expiry = pairing TTL).
+    // It is deliberately NOT accepted by `verify_trusted_token_str`, so it can only be
+    // exchanged for a per-device credential through `/api/auth/trust-device` while valid.
+    let expires_at = now_unix() + ttl_seconds;
     let epoch = get_trusted_epoch(conn);
     let nonce = random_hex(8);
-    let payload = format!("td:{epoch}:{exp}:{nonce}");
+    let payload = format!("pk:{epoch}:{expires_at}:{nonce}");
     let sig = sign_hmac_hex(secret_key, &payload);
     let magic_key = format!("{payload}.{sig}");
 
@@ -616,7 +619,6 @@ pub fn create_pairing_session(
     let code_num = (u32::from_be_bytes(rand_bytes) % 900_000) + 100_000;
     let pair_code = format!("{code_num:06}");
 
-    let expires_at = now_unix() + ttl_seconds;
     set_setting(conn, "pairing_magic_key", &magic_key)?;
     set_setting(conn, "pairing_code_6", &pair_code)?;
     set_setting(conn, "pairing_expires_at", &expires_at.to_string())?;
@@ -804,6 +806,15 @@ mod tests {
         let new_ep = revoke_all_trusted_devices(&conn).unwrap();
         assert_eq!(new_ep, "2");
         assert!(!verify_pairing_credentials(&conn, secret, &magic, &code));
+
+        // A pairing key must never act as a standing trusted-device credential,
+        // and an expired pairing session must be rejected.
+        let (magic2, code2, _) = create_pairing_session(&conn, secret, 900).unwrap();
+        assert!(!verify_trusted_token_str(&conn, secret, &magic2, "10.0.0.1"));
+        let (magic3, code3, _) = create_pairing_session(&conn, secret, -10).unwrap();
+        assert!(!verify_pairing_credentials(&conn, secret, &magic3, ""));
+        assert!(!verify_pairing_credentials(&conn, secret, "", &code3));
+        let _ = code2;
 
         drop(conn);
         let _ = std::fs::remove_dir_all(&tmp);

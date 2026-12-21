@@ -23,13 +23,15 @@ use crate::state::AppState;
 
 const CSP_POLICY: &str = concat!(
     "default-src 'self'; ",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com; ",
+    "script-src 'self' 'unsafe-inline'; ",
     "style-src 'self' 'unsafe-inline'; ",
     "img-src 'self' data: blob:; ",
     "media-src 'self' blob: data:; ",
-    "connect-src 'self' blob: data: https://ipinfo.io; ",
+    "connect-src 'self' blob: data:; ",
     "font-src 'self' data:; ",
     "object-src 'none'; ",
+    "base-uri 'self'; ",
+    "form-action 'self'; ",
     "frame-ancestors 'self';"
 );
 
@@ -211,7 +213,7 @@ pub fn verify_device_cert_request(
         }
     }
 
-    if let Some(q_key) = extract_query_param(query, &["trust_key", "key"]) {
+    if let Some(q_key) = extract_query_param(query, &["trust_key"]) {
         let ok = state
             .db
             .with_conn(|conn| Ok(verify_trusted_token_str(conn, &secret_key, &q_key, client_ip)))

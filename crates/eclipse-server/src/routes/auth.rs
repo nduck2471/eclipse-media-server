@@ -31,7 +31,7 @@ use eclipse_core::models::{
 use eclipse_core::security::{
     create_auth_token, create_granular_trusted_device, create_pairing_session,
     generate_totp_secret, hash_password_pbkdf2, is_loopback_ip, list_trusted_devices, now_secs,
-    now_unix, parse_friendly_device_name, revoke_all_trusted_devices, revoke_single_device,
+    parse_friendly_device_name, revoke_all_trusted_devices, revoke_single_device,
     verify_admin_password, verify_pairing_credentials, verify_totp_code, TRUSTED_COOKIE_NAME,
 };
 
@@ -201,13 +201,10 @@ pub async fn login(
         None
     };
 
-    let mut body = json!({
+    let body = json!({
         "token": token,
         "root_dir": root_dir_str,
     });
-    if let Some(ref td_tok) = new_trusted_token {
-        body["trusted_device_token"] = json!(td_tok);
-    }
 
     let mut resp = Json(body).into_response();
 
@@ -861,7 +858,18 @@ pub async fn activate_trusted_device(
     let dev_name = parse_friendly_device_name(&ua);
 
     let created = state.db.with_conn(|conn| {
-        create_granular_trusted_device(conn, &cfg.secret_key, &dev_name, &client_ip, &ua, 90)
+        let res = create_granular_trusted_device(
+            conn,
+            &cfg.secret_key,
+            &dev_name,
+            &client_ip,
+            &ua,
+            90,
+        )?;
+        set_setting(conn, "pairing_magic_key", "")?;
+        set_setting(conn, "pairing_code_6", "")?;
+        set_setting(conn, "pairing_expires_at", "0")?;
+        Ok(res)
     });
 
     let Ok((cookie_val, _device_id)) = created else {
@@ -873,14 +881,11 @@ pub async fn activate_trusted_device(
     };
 
     let is_https = header_is_https(&headers);
-    let ts = now_unix();
-    let target_url = format!("/?trust_key={cookie_val}&_t={ts}");
+    // The device credential is delivered exclusively via the HttpOnly Set-Cookie header below,
+    // never through the URL or client-accessible storage.
+    let target_url = "/";
     let html = format!(
         r#"<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Kết nối thành công</title><script>
-    try {{
-      localStorage.setItem("eclipse_trusted_device", "{cookie_val}");
-      document.cookie = "{TRUSTED_COOKIE_NAME}={cookie_val}; path=/; max-age=" + (86400 * 90) + "; SameSite=Lax";
-    }} catch (e) {{}}
     window.location.replace("{target_url}");
     </script></head><body style="background:#020617;color:#38bdf8;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;">
       <p>✅ Đã xác thực thiết bị: <b>{dev_name}</b>. Đang chuyển hướng...</p>
