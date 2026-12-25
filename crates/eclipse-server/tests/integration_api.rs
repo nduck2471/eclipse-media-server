@@ -171,7 +171,7 @@ async fn test_stage1_api_parity_and_sandbox() {
     let body = axum::body::to_bytes(resp.into_body(), 1024 * 64).await.unwrap();
     let v: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(v["engine"], "rust-axum");
-    assert_eq!(v["version"], "1.0.0");
+    assert_eq!(v["version"], env!("CARGO_PKG_VERSION"));
 
     // 2. Protected route rejects unauthenticated access
     let resp_unauth = app
@@ -1548,7 +1548,7 @@ async fn test_shares_pin_ratelimit_e2ee_zip_and_desktop() {
         &axum::body::to_bytes(ds_r.into_body(), 1024 * 64).await.unwrap(),
     )
     .unwrap();
-    assert_eq!(ds_j["app_version"], "1.0.0");
+    assert_eq!(ds_j["app_version"], env!("CARGO_PKG_VERSION"));
 }
 
 #[tokio::test]

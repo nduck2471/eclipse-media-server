@@ -949,7 +949,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
 name = "eclipse-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "aes-gcm",
  "chrono",
@@ -974,7 +974,7 @@ dependencies = [
 
 [[package]]
 name = "eclipse-desktop"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "axum",
  "eclipse-core",
@@ -996,7 +996,7 @@ dependencies = [
 
 [[package]]
 name = "eclipse-media"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "bytes",
  "eclipse-core",
@@ -1013,7 +1013,7 @@ dependencies = [
 
 [[package]]
 name = "eclipse-server"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "axum",
  "axum-extra",
