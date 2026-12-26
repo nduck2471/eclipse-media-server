@@ -455,7 +455,7 @@ async fn test_waf_dual_domain_geo_ban_and_headers() {
     assert!(!activate_body.contains("localStorage"));
     let cookie_pair = device_cookie.split(';').next().unwrap().to_string();
 
-    // Magic link must be single-use: reusing the same key_param must be rejected.
+    // Magic link remains reusable within its 15-minute TTL.
     let resp_reuse = app
         .clone()
         .oneshot(
@@ -468,7 +468,7 @@ async fn test_waf_dual_domain_geo_ban_and_headers() {
         )
         .await
         .unwrap();
-    assert_eq!(resp_reuse.status(), StatusCode::FORBIDDEN);
+    assert_eq!(resp_reuse.status(), StatusCode::OK);
 
     let resp_proxy_cookie = app
         .clone()
@@ -636,6 +636,7 @@ async fn test_auth_2fa_devices_features_settings_and_logos() {
     assert_eq!(disable_unlim.status(), StatusCode::OK);
 
     // 2. Pair 2 devices -> 3rd blocked while unlimited_remote_devices=false
+    let mut last_code = String::new();
     for idx in 0..2 {
         let tl = app
             .clone()
@@ -655,6 +656,7 @@ async fn test_auth_2fa_devices_features_settings_and_logos() {
         )
         .unwrap();
         let code = tl_j["pairing_code"].as_str().unwrap();
+        last_code = code.to_string();
         let act = app
             .clone()
             .oneshot(
@@ -667,20 +669,6 @@ async fn test_auth_2fa_devices_features_settings_and_logos() {
             .await
             .unwrap();
         assert_eq!(act.status(), StatusCode::OK);
-        if idx == 0 {
-            let reuse_code = app
-                .clone()
-                .oneshot(
-                    Request::builder()
-                        .uri(format!("/api/auth/trust-device?code={code}"))
-                        .header("x-forwarded-for", "203.0.113.98")
-                        .body(Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-            assert_eq!(reuse_code.status(), StatusCode::FORBIDDEN);
-        }
     }
 
     let tl_3 = app
@@ -736,6 +724,20 @@ async fn test_auth_2fa_devices_features_settings_and_logos() {
     assert_eq!(devs_j["device_count"], 2);
     assert_eq!(devs_j["max_devices"], 9999);
     let first_dev_id = devs_j["devices"][0]["id"].as_str().unwrap().to_string();
+
+    // 6-digit pairing code remains reusable within its 15-minute TTL once device cap is lifted.
+    let reuse_code = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/auth/trust-device?code={last_code}"))
+                .header("x-forwarded-for", "203.0.113.98")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(reuse_code.status(), StatusCode::OK);
 
     let del_dev = app
         .clone()

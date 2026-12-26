@@ -866,18 +866,14 @@ pub async fn activate_trusted_device(
     let dev_name = parse_friendly_device_name(&ua);
 
     let created = state.db.with_conn(|conn| {
-        let res = create_granular_trusted_device(
+        create_granular_trusted_device(
             conn,
             &cfg.secret_key,
             &dev_name,
             &client_ip,
             &ua,
             90,
-        )?;
-        set_setting(conn, "pairing_magic_key", "")?;
-        set_setting(conn, "pairing_code_6", "")?;
-        set_setting(conn, "pairing_expires_at", "0")?;
-        Ok(res)
+        )
     });
 
     let Ok((cookie_val, _device_id)) = created else {
