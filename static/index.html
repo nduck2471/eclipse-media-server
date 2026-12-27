@@ -1125,6 +1125,12 @@
       animation: studioItemIn 240ms var(--ease-out-expo) both;
       animation-delay: calc(min(var(--stagger-i, 0), 16) * 16ms);
     }
+    #fileContainer.no-item-anim .media-card,
+    #fileContainer.no-item-anim .media-row,
+    .media-card.no-item-anim,
+    .media-row.no-item-anim {
+      animation: none !important;
+    }
     .media-card {
       transition: transform 220ms var(--ease-out-expo),
                   border-color 180ms ease,
@@ -4499,656 +4505,7 @@
         AUTH_TOKEN = data.token;
         localStorage.setItem("eclipse_token", AUTH_TOKEN);
         document.getElementById("loginModal").classList.add("hidden");
-        // =====================================================================
-    // PHASE 2: PINNED FOLDERS, HYPERSEARCH (CTRL+K), HOVER CARD, TABS & LAZY PREVIEWS
-    // =====================================================================
-    let pinnedFolders = [];
-    let openTabs = [{ id: 1, path: "", label: "" }];
-    let activeTabId = 1;
-    let _nextTabId = 2;
-    const MAX_FOLDER_TABS = 6;
-    const FOLDER_PREVIEW_CHUNK_SIZE = 40;
-
-    function normRelPathClient(p) {
-      return String(p || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
-    }
-
-    function isFolderPinned(relPath) {
-      const norm = normRelPathClient(relPath);
-      return pinnedFolders.some(item => normRelPathClient(item.rel_path) === norm);
-    }
-
-    function renderPinnedFolders() {
-      const listEl = document.getElementById("pinnedFoldersList");
-      const countEl = document.getElementById("pinnedFoldersCount");
-      if (countEl) countEl.textContent = String(pinnedFolders.length);
-      if (!listEl) return;
-
-      if (!pinnedFolders.length) {
-        listEl.innerHTML = `<div class="text-[11px] text-[#9e988f] px-2 py-1 italic">${escapeHtml(t("pinned_empty", "Chưa có thư mục ghim"))}</div>`;
-        return;
-      }
-
-      const activeNorm = normRelPathClient(currentPath);
-      listEl.innerHTML = pinnedFolders.map(item => {
-        const norm = normRelPathClient(item.rel_path);
-        const escPath = norm.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-        const isActive = activeNorm && activeNorm === norm;
-        const missing = item.exists === false;
-        const label = item.label || norm.split("/").pop() || norm;
-        return `
-        <div class="pinned-folder-row ${isActive ? "active-pinned" : ""} ${missing ? "opacity-60" : ""}">
-          <button type="button" onclick="loadDir('${escPath}')" title="${escapeHtml(norm)}"
-            class="flex-1 min-w-0 flex items-center gap-2 text-left text-xs font-medium truncate">
-            ${iconSvg("folder", `w-3.5 h-3.5 shrink-0 ${isActive ? "text-[#d4a359]" : "text-[#d4a359]/85"}`)}
-            <span class="truncate">${escapeHtml(label)}</span>
-            ${missing ? `<span class="text-[10px] text-rose-400 shrink-0">(${escapeHtml(t("pinned_missing", "Không tồn tại"))})</span>` : ""}
-          </button>
-          <button type="button" onclick="event.stopPropagation(); unpinFolder('${escPath}')"
-            class="pinned-unpin-btn shrink-0" title="${escapeHtml(t("unpin_folder", "Bỏ ghim"))}" aria-label="${escapeHtml(t("unpin_folder", "Bỏ ghim"))}">
-            ${iconSvg("x", "w-3 h-3")}
-          </button>
-        </div>`;
-      }).join("");
-    }
-
-    async function loadPinnedFolders() {
-      try {
-        const data = await api("/api/fs/pinned");
-        pinnedFolders = Array.isArray(data?.items) ? data.items : [];
-        renderPinnedFolders();
-      } catch (_) {}
-    }
-
-    async function pinFolder(relPath, label = "") {
-      const norm = normRelPathClient(relPath);
-      if (!norm) return;
-      const data = await api("/api/fs/pinned", {
-        method: "POST",
-        skipCacheInvalidation: true,
-        body: JSON.stringify({ rel_path: norm, label: label || "" })
-      });
-      pinnedFolders = Array.isArray(data?.items) ? data.items : [];
-      renderPinnedFolders();
-      if (typeof showToast === "function") showToast(t("pinned_added", "Đã ghim lên Truy cập nhanh"), "success");
-    }
-
-    async function unpinFolder(relPath) {
-      const norm = normRelPathClient(relPath);
-      const data = await api(`/api/fs/pinned?path=${encodeURIComponent(norm)}`, {
-        method: "DELETE",
-        skipCacheInvalidation: true
-      });
-      pinnedFolders = Array.isArray(data?.items) ? data.items : [];
-      renderPinnedFolders();
-      if (typeof showToast === "function") showToast(t("pinned_removed", "Đã bỏ ghim thư mục"), "info");
-    }
-
-    async function togglePinActiveFolder() {
-      const targetRel = activeActionRelPath;
-      const targetName = activeActionFileName;
-      closeItemActionMenu();
-      if (!targetRel || !activeActionIsDir) return;
-      if (isFolderPinned(targetRel)) {
-        await unpinFolder(targetRel);
-      } else {
-        await pinFolder(targetRel, targetName || "");
-      }
-    }
-
-    // --- Storage Card Indexed Count ---
-    function updateSidebarIndexedCount(total) {
-      const badge = document.getElementById("sidebarIndexedCount");
-      if (!badge || typeof total !== "number" || !Number.isFinite(total)) return;
-      badge.textContent = `${total.toLocaleString()} ${t("items_count", "mục")}`;
-    }
-
-    async function refreshIndexedCount() {
-      try {
-        const headers = { "ngrok-skip-browser-warning": "true" };
-        if (AUTH_TOKEN) headers["Authorization"] = `Bearer ${AUTH_TOKEN}`;
-        const res = await fetch("/api/search/instant?q=&limit=1", { headers, credentials: "same-origin" });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (typeof data?.total_indexed === "number") {
-          updateSidebarIndexedCount(data.total_indexed);
-        }
-      } catch (_) {}
-    }
-
-    // --- HyperSearch Command Palette (Ctrl+K / Cmd+K) ---
-    let _cmdPaletteDebounce = null;
-    let _cmdPaletteSeq = 0;
-    let _cmdPaletteItems = [];
-    let _cmdPaletteActiveIdx = -1;
-    let _cmdPaletteLastFocus = null;
-
-    function truncateMiddleFilename(name, maxLen = 44) {
-      const str = String(name || "");
-      if (str.length <= maxLen || maxLen < 8) return str;
-      const lastDot = str.lastIndexOf(".");
-      const hasExt = lastDot > 0 && lastDot < str.length - 1 && (str.length - lastDot) <= 10;
-      const ext = hasExt ? str.slice(lastDot) : "";
-      const base = hasExt ? str.slice(0, lastDot) : str;
-      const avail = maxLen - ext.length - 1;
-      if (avail < 4) return str.slice(0, maxLen - 1) + "…";
-      const headLen = Math.ceil(avail * 0.6);
-      const tailLen = Math.floor(avail * 0.4);
-      return `${base.slice(0, headLen)}…${tailLen > 0 ? base.slice(base.length - tailLen) : ""}${ext}`;
-    }
-
-    function openCommandPalette() {
-      const modal = document.getElementById("commandPaletteModal");
-      const inp = document.getElementById("cmdPaletteInput");
-      if (!modal || !inp) return;
-      hideHoverCard();
-      _cmdPaletteLastFocus = document.activeElement;
-      modal.classList.remove("hidden");
-      safeCreateIcons(modal);
-      inp.focus();
-      inp.select();
-      fetchInstantSearch(inp.value.trim());
-    }
-
-    function closeCommandPalette() {
-      const modal = document.getElementById("commandPaletteModal");
-      if (!modal) return;
-      modal.classList.add("hidden");
-      clearTimeout(_cmdPaletteDebounce);
-      const restoreEl = _cmdPaletteLastFocus;
-      _cmdPaletteLastFocus = null;
-      if (restoreEl && typeof restoreEl.focus === "function" && document.contains(restoreEl)) {
-        try { restoreEl.focus(); } catch (_) {}
-      }
-    }
-
-    function toggleCommandPalette() {
-      const modal = document.getElementById("commandPaletteModal");
-      if (modal && !modal.classList.contains("hidden")) {
-        closeCommandPalette();
-      } else {
-        openCommandPalette();
-      }
-    }
-
-    function onCmdPaletteInput() {
-      const inp = document.getElementById("cmdPaletteInput");
-      const q = inp ? inp.value.trim() : "";
-      clearTimeout(_cmdPaletteDebounce);
-      _cmdPaletteDebounce = setTimeout(() => {
-        fetchInstantSearch(q);
-      }, 120);
-    }
-
-    async function fetchInstantSearch(q) {
-      const seq = ++_cmdPaletteSeq;
-      try {
-        const data = await api(`/api/search/instant?q=${encodeURIComponent(q)}&limit=12`, { skipCacheInvalidation: true });
-        if (seq !== _cmdPaletteSeq) return;
-        if (typeof data?.total_indexed === "number") {
-          updateSidebarIndexedCount(data.total_indexed);
-        }
-        renderCmdPaletteResults(data, q);
-      } catch (_) {}
-    }
-
-    function renderCmdPaletteResults(data, query) {
-      const container = document.getElementById("cmdPaletteResults");
-      const statsEl = document.getElementById("cmdPaletteStats");
-      const inp = document.getElementById("cmdPaletteInput");
-      if (!container) return;
-
-      const totalIndexed = Number(data?.total_indexed || 0);
-      const elapsedMs = typeof data?.elapsed_ms === "number" ? data.elapsed_ms.toFixed(1) : "0.0";
-      if (statsEl) {
-        statsEl.textContent = `${t("cmd_indexed_badge", "{count} mục đã lập chỉ mục", { count: totalIndexed.toLocaleString() })} • ${elapsedMs} ms`;
-      }
-
-      const folders = Array.isArray(data?.folders) ? data.folders : [];
-      const files = Array.isArray(data?.files) ? data.files : [];
-      const tags = Array.isArray(data?.tags) ? data.tags : [];
-
-      _cmdPaletteItems = [];
-      let html = "";
-
-      const renderGroup = (title, rowsHtml) => `
-        <div>
-          <div class="cmd-group-header">${escapeHtml(title)}</div>
-          <div class="space-y-0.5">${rowsHtml}</div>
-        </div>`;
-
-      if (folders.length > 0) {
-        const rows = folders.map(f => {
-          const idx = _cmdPaletteItems.length;
-          _cmdPaletteItems.push({ kind: "folder", item: f });
-          const dispName = truncateMiddleFilename(f.name, 42);
-          return `
-            <button type="button" id="cmdOpt_${idx}" role="option" aria-selected="false" data-cmd-idx="${idx}"
-              onclick="activateCmdPaletteItem(${idx})"
-              class="cmd-result-item">
-              <div class="flex items-center gap-2.5 min-w-0">
-                ${iconSvg("folder", "w-4 h-4 text-[#d4a359] shrink-0")}
-                <div class="min-w-0">
-                  <div class="text-xs font-semibold truncate" title="${escapeHtml(f.name)}">${escapeHtml(dispName)}</div>
-                  <div class="text-[10px] font-mono text-[#9e988f] truncate">${escapeHtml(f.rel_path || "/")}</div>
-                </div>
-              </div>
-              <span class="text-[10px] font-mono text-[#d4a359] shrink-0">DIR</span>
-            </button>`;
-        }).join("");
-        html += renderGroup(t("cmd_group_folders", "Thư mục"), rows);
-      }
-
-      if (files.length > 0) {
-        const iconMap = { video: "film", image: "image", audio: "music", file: "file" };
-        const rows = files.map(f => {
-          const idx = _cmdPaletteItems.length;
-          _cmdPaletteItems.push({ kind: "file", item: f });
-          const dispName = truncateMiddleFilename(f.name, 44);
-          return `
-            <button type="button" id="cmdOpt_${idx}" role="option" aria-selected="false" data-cmd-idx="${idx}"
-              onclick="activateCmdPaletteItem(${idx})"
-              class="cmd-result-item">
-              <div class="flex items-center gap-2.5 min-w-0">
-                ${iconSvg(iconMap[f.media_type] || "file", "w-4 h-4 text-[#d4a359] shrink-0")}
-                <div class="min-w-0">
-                  <div class="text-xs font-semibold truncate" title="${escapeHtml(f.name)}">${escapeHtml(dispName)}</div>
-                  <div class="text-[10px] font-mono text-[#9e988f] truncate">${escapeHtml(f.rel_path)}</div>
-                </div>
-              </div>
-              <span class="text-[10px] font-mono text-[#9e988f] tabular-nums shrink-0">${formatBytes(f.size)}</span>
-            </button>`;
-        }).join("");
-        html += renderGroup(t("cmd_group_files", "Tệp Media"), rows);
-      }
-
-      if (tags.length > 0) {
-        const rows = tags.map(tag => {
-          const idx = _cmdPaletteItems.length;
-          _cmdPaletteItems.push({ kind: "tag", item: tag });
-          const safeColor = ensureContrastSafeTagColor(tag.color);
-          return `
-            <button type="button" id="cmdOpt_${idx}" role="option" aria-selected="false" data-cmd-idx="${idx}"
-              onclick="activateCmdPaletteItem(${idx})"
-              class="cmd-result-item">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold text-white shrink-0" style="background:${safeColor}">#${escapeHtml(tag.name)}</span>
-              </div>
-              <span class="text-[10px] font-mono text-[#d4a359] tabular-nums shrink-0">${tag.count || 0} ${t("items_count", "mục")}</span>
-            </button>`;
-        }).join("");
-        html += renderGroup(t("cmd_group_tags", "#Tags"), rows);
-      }
-
-      if (!html) {
-        const emptyMsg = query
-          ? t("cmd_no_results", "Không tìm thấy kết quả phù hợp")
-          : t("cmd_empty_hint", "Gõ từ khóa hoặc #tag để tìm tức thì...");
-        html = `<div class="py-10 text-center text-xs text-[#9e988f] flex flex-col items-center gap-2">
-          ${iconSvg("search", "w-6 h-6 text-[#d4a359]/60")}
-          <span>${escapeHtml(emptyMsg)}</span>
-        </div>`;
-        _cmdPaletteActiveIdx = -1;
-        if (inp) inp.setAttribute("aria-activedescendant", "");
-      } else {
-        _cmdPaletteActiveIdx = 0;
-      }
-
-      container.innerHTML = html;
-      updateCmdPaletteSelectionUI();
-    }
-
-    function updateCmdPaletteSelectionUI() {
-      const inp = document.getElementById("cmdPaletteInput");
-      const container = document.getElementById("cmdPaletteResults");
-      if (!container) return;
-      const rows = container.querySelectorAll("[data-cmd-idx]");
-      let activeEl = null;
-      rows.forEach(el => {
-        const idx = Number(el.getAttribute("data-cmd-idx"));
-        const isAct = idx === _cmdPaletteActiveIdx;
-        el.classList.toggle("cmd-active", isAct);
-        el.setAttribute("aria-selected", isAct ? "true" : "false");
-        if (isAct) activeEl = el;
-      });
-      if (inp) {
-        inp.setAttribute("aria-activedescendant", activeEl ? activeEl.id : "");
-      }
-      if (activeEl && typeof activeEl.scrollIntoView === "function") {
-        activeEl.scrollIntoView({ block: "nearest" });
-      }
-    }
-
-    function moveCmdPaletteSelection(delta) {
-      if (!_cmdPaletteItems.length) return;
-      if (_cmdPaletteActiveIdx < 0) {
-        _cmdPaletteActiveIdx = 0;
-      } else {
-        _cmdPaletteActiveIdx = (_cmdPaletteActiveIdx + delta + _cmdPaletteItems.length) % _cmdPaletteItems.length;
-      }
-      updateCmdPaletteSelectionUI();
-    }
-
-    function onCmdPaletteKeyDown(e) {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        moveCmdPaletteSelection(1);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        moveCmdPaletteSelection(-1);
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        if (_cmdPaletteActiveIdx >= 0 && _cmdPaletteActiveIdx < _cmdPaletteItems.length) {
-          activateCmdPaletteItem(_cmdPaletteActiveIdx);
-        }
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        closeCommandPalette();
-      }
-    }
-
-    async function activateCmdPaletteItem(idx) {
-      const entry = _cmdPaletteItems[idx];
-      if (!entry) return;
-      closeCommandPalette();
-
-      if (entry.kind === "folder") {
-        await loadDir(entry.item.rel_path);
-        return;
-      }
-
-      if (entry.kind === "tag") {
-        const sInp = document.getElementById("searchInput");
-        if (sInp) sInp.value = "";
-        const mEl = document.getElementById("exifMonthSelect");
-        if (mEl) mEl.value = "";
-        const cEl = document.getElementById("exifCameraSelect");
-        if (cEl) cEl.value = "";
-        selectedMediaType = "";
-        updateMediaFilterPillsUI("");
-        selectedTagIds.clear();
-        selectedTagIds.add(entry.item.id);
-        await loadTags();
-        await runSearch();
-        return;
-      }
-
-      if (entry.kind === "file") {
-        const normRel = normRelPathClient(entry.item.rel_path);
-        const lastSlash = normRel.lastIndexOf("/");
-        const parentDir = lastSlash !== -1 ? normRel.substring(0, lastSlash) : "";
-        await loadDir(parentDir);
-        ensureItemRendered(normRel);
-        const matched = currentItems.find(x => normRelPathClient(x.rel_path) === normRel);
-        if (matched) {
-          const playIdx = orderedPlayableItems.findIndex(x => normRelPathClient(x.rel_path) === normRel);
-          currentLightboxIdx = playIdx >= 0 ? playIdx : 0;
-          openLightbox(matched);
-        }
-      }
-    }
-
-    // --- Desktop-Only Hover Card ---
-    let _hoverCardTimer = null;
-    let _hoverCardPath = null;
-    let _hoverCardInitialized = false;
-
-    function hideHoverCard() {
-      clearTimeout(_hoverCardTimer);
-      _hoverCardTimer = null;
-      _hoverCardPath = null;
-      const hc = document.getElementById("eclipseHoverCard");
-      if (hc) {
-        hc.classList.add("hidden");
-        hc.setAttribute("aria-hidden", "true");
-      }
-    }
-
-    function showHoverCardForElement(cardEl, item) {
-      const hc = document.getElementById("eclipseHoverCard");
-      if (!hc || !cardEl || !item) return;
-      if (isAnyModalOrLightboxOpen()) return;
-
-      const normPath = normRelPathClient(item.rel_path);
-      const mtimeText = item.mtime ? new Date(Number(item.mtime) * 1000).toLocaleString() : "";
-      const dateLine = [item.exif_date, mtimeText].filter(Boolean)[0] || "—";
-      const sizeOrCount = item.is_dir
-        ? `${Number(item.item_count) || 0} ${t("items_count", "mục")}`
-        : formatBytes(item.size);
-      const tagsHtml = (item.tags || []).slice(0, 6).map(tag =>
-        `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style="background:${ensureContrastSafeTagColor(tag.color)}">#${escapeHtml(tag.name)}</span>`
-      ).join("");
-
-      hc.innerHTML = `
-        <div class="space-y-1.5 text-xs">
-          <div class="flex items-start gap-2">
-            <span class="mt-0.5 shrink-0">${iconSvg(item.is_dir ? "folder" : (item.media_type === "video" ? "film" : (item.media_type === "audio" ? "music" : "image")), "w-4 h-4 text-[#d4a359]")}</span>
-            <div class="min-w-0 flex-1">
-              <div class="font-bold text-[#f5ede0] break-words leading-snug">${escapeHtml(item.name)}</div>
-              <div class="text-[10px] font-mono text-[#9e988f] break-all mt-0.5">/${escapeHtml(normPath)}</div>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-white/10 text-[11px] font-mono">
-            <div><span class="text-[#9e988f] block text-[10px]">${item.is_dir ? "Items" : "Size"}</span><span class="text-[#d4a359] font-semibold">${escapeHtml(sizeOrCount)}</span></div>
-            <div><span class="text-[#9e988f] block text-[10px]">${item.exif_date ? "EXIF" : "Modified"}</span><span class="text-[#e2ded6] truncate block">${escapeHtml(dateLine)}</span></div>
-          </div>
-          ${item.exif_camera ? `<div class="text-[10px] font-mono text-[#9e988f] truncate">${iconSvg("camera", "w-3 h-3 inline mr-1 text-[#d4a359]")}${escapeHtml(item.exif_camera)}</div>` : ""}
-          ${tagsHtml ? `<div class="flex flex-wrap gap-1 pt-1 border-t border-white/10">${tagsHtml}</div>` : ""}
-        </div>`;
-
-      hc.classList.remove("hidden");
-      hc.setAttribute("aria-hidden", "false");
-
-      const rect = cardEl.getBoundingClientRect();
-      const cardW = hc.offsetWidth || 304;
-      const cardH = hc.offsetHeight || 140;
-      const margin = 12;
-
-      let left = rect.right + 10;
-      if (left + cardW > window.innerWidth - margin) {
-        left = rect.left - cardW - 10;
-      }
-      if (left < margin) {
-        left = Math.min(window.innerWidth - cardW - margin, Math.max(margin, rect.left));
-      }
-      let top = rect.top;
-      if (top + cardH > window.innerHeight - margin) {
-        top = window.innerHeight - cardH - margin;
-      }
-      if (top < margin) top = margin;
-
-      hc.style.left = `${Math.round(left)}px`;
-      hc.style.top = `${Math.round(top)}px`;
-    }
-
-    function initDesktopHoverCard() {
-      if (_hoverCardInitialized) return;
-      _hoverCardInitialized = true;
-      const finePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-      if (!finePointer) return;
-
-      const fc = document.getElementById("fileContainer");
-      if (!fc) return;
-
-      fc.addEventListener("pointerover", (e) => {
-        if (e.pointerType && e.pointerType !== "mouse") return;
-        const card = e.target.closest(".media-card[data-item-path], .media-row[data-item-path]");
-        if (!card) return;
-        const rel = card.getAttribute("data-item-path");
-        if (!rel || rel === _hoverCardPath) return;
-        hideHoverCard();
-        _hoverCardPath = rel;
-        _hoverCardTimer = setTimeout(() => {
-          if (_hoverCardPath !== rel || isAnyModalOrLightboxOpen() || dragState.active) return;
-          const item = currentItems.find(x => normRelPathClient(x.rel_path) === normRelPathClient(rel));
-          if (item && document.contains(card)) {
-            showHoverCardForElement(card, item);
-          }
-        }, 420);
-      });
-
-      fc.addEventListener("pointerout", (e) => {
-        const card = e.target.closest(".media-card[data-item-path], .media-row[data-item-path]");
-        if (!card) return;
-        if (e.relatedTarget && card.contains(e.relatedTarget)) return;
-        hideHoverCard();
-      });
-
-      fc.addEventListener("scroll", hideHoverCard, { passive: true });
-      fc.addEventListener("pointerdown", hideHoverCard);
-      window.addEventListener("blur", hideHoverCard);
-    }
-
-    // --- Multi-Tab Folder Strip (Up to 6 Tabs) ---
-    function getFolderTabLabel(relPath) {
-      const norm = normRelPathClient(relPath);
-      if (!norm) return t("tab_root_name", "Gốc");
-      const parts = norm.split("/");
-      return parts[parts.length - 1] || norm;
-    }
-
-    function syncActiveFolderTab(relPath) {
-      const norm = normRelPathClient(relPath);
-      let active = openTabs.find(tb => tb.id === activeTabId);
-      if (!active && openTabs.length > 0) {
-        active = openTabs[0];
-        activeTabId = active.id;
-      }
-      if (active) {
-        active.path = norm;
-        active.label = getFolderTabLabel(norm);
-      }
-      renderFolderTabs();
-    }
-
-    function renderFolderTabs() {
-      const bar = document.getElementById("folderTabsBar");
-      const list = document.getElementById("folderTabsList");
-      const newBtn = document.getElementById("newFolderTabBtn");
-      if (!bar || !list) return;
-
-      list.innerHTML = openTabs.map(tab => {
-        const isActive = tab.id === activeTabId;
-        const label = tab.label || getFolderTabLabel(tab.path);
-        return `
-          <div role="tab" aria-selected="${isActive ? "true" : "false"}"
-            onclick="switchFolderTab(${tab.id})"
-            title="${escapeHtml(tab.path ? "/" + tab.path : "/")}"
-            class="folder-tab-pill ${isActive ? "active" : ""}">
-            ${iconSvg(tab.path ? "folder" : "hard-drive", "w-3 h-3 shrink-0")}
-            <span class="truncate">${escapeHtml(label)}</span>
-            ${openTabs.length > 1 ? `<button type="button" onclick="closeFolderTab(${tab.id}, event)" class="folder-tab-close shrink-0" aria-label="${escapeHtml(t("tab_close", "Đóng tab"))}">${iconSvg("x", "w-3 h-3")}</button>` : ""}
-          </div>`;
-      }).join("");
-
-      if (newBtn) {
-        newBtn.disabled = openTabs.length >= MAX_FOLDER_TABS;
-        newBtn.classList.toggle("opacity-40", openTabs.length >= MAX_FOLDER_TABS);
-      }
-    }
-
-    function openNewFolderTab(targetPath) {
-      if (openTabs.length >= MAX_FOLDER_TABS) {
-        if (typeof showToast === "function") showToast(t("tab_limit_reached", "Tối đa 6 tab thư mục"), "warning");
-        return;
-      }
-      const nextPath = normRelPathClient(typeof targetPath === "string" ? targetPath : currentPath);
-      const id = _nextTabId++;
-      openTabs.push({ id, path: nextPath, label: getFolderTabLabel(nextPath) });
-      activeTabId = id;
-      renderFolderTabs();
-      loadDir(nextPath, false, true);
-    }
-
-    function switchFolderTab(tabId) {
-      const target = openTabs.find(tb => tb.id === tabId);
-      if (!target) return;
-      if (target.id === activeTabId && normRelPathClient(currentPath) === normRelPathClient(target.path)) return;
-      activeTabId = target.id;
-      renderFolderTabs();
-      loadDir(target.path, true, true);
-    }
-
-    function closeFolderTab(tabId, event) {
-      if (event) {
-        event.stopPropagation();
-        event.preventDefault();
-      }
-      if (openTabs.length <= 1) return;
-      const idx = openTabs.findIndex(tb => tb.id === tabId);
-      if (idx === -1) return;
-      const wasActive = openTabs[idx].id === activeTabId;
-      openTabs.splice(idx, 1);
-      if (wasActive) {
-        const nextTab = openTabs[Math.min(idx, openTabs.length - 1)];
-        activeTabId = nextTab.id;
-        renderFolderTabs();
-        loadDir(nextTab.path, false, true);
-      } else {
-        renderFolderTabs();
-      }
-    }
-
-    // --- Lazy Folder Previews (>40 subdirectories) ---
-    function updateFolderCardPreviewInPlace(item) {
-      if (!item) return;
-      const el = findItemElement(item.rel_path);
-      if (!el) return;
-
-      if (el.classList.contains("media-card")) {
-        const stageHost = el.querySelector(".h-40");
-        const oldStage = stageHost ? stageHost.querySelector(".thumb-stage") : null;
-        if (oldStage && Array.isArray(item.preview_thumbs) && item.preview_thumbs.length > 0) {
-          oldStage.outerHTML = renderFolderPreviewBox(item);
-        }
-        const countText = `${Number(item.item_count) || 0} ${t("items_count", "mục")}`;
-        const pillEl = el.querySelector(".exif-hover-reveal span:last-child");
-        if (pillEl) pillEl.textContent = countText;
-        const captionCountEl = el.querySelector(".card-caption-zone > div:nth-child(2) > span:first-child");
-        if (captionCountEl) captionCountEl.textContent = countText;
-      } else if (el.classList.contains("media-row")) {
-        const subEl = el.querySelector("p.font-mono");
-        if (subEl) {
-          subEl.textContent = `${Number(item.item_count) || 0} mục bên trong`;
-        }
-      }
-    }
-
-    async function maybeFetchLazyFolderPreviews(items, normPath, navToken) {
-      const dirItems = (items || []).filter(it => it && it.is_dir);
-      if (dirItems.length <= 40) return;
-
-      const pending = dirItems.filter(it =>
-        (!Array.isArray(it.preview_thumbs) || it.preview_thumbs.length === 0) &&
-        (Number(it.item_count) || 0) === 0
-      );
-      if (!pending.length) return;
-
-      for (let i = 0; i < pending.length; i += FOLDER_PREVIEW_CHUNK_SIZE) {
-        if (navToken !== _navLoadToken || normRelPathClient(currentPath) !== normPath) return;
-        const chunk = pending.slice(i, i + FOLDER_PREVIEW_CHUNK_SIZE);
-        const paths = chunk.map(d => d.rel_path);
-        try {
-          const res = await api("/api/fs/folder-previews", {
-            method: "POST",
-            skipCacheInvalidation: true,
-            body: JSON.stringify({ paths })
-          });
-          if (navToken !== _navLoadToken || normRelPathClient(currentPath) !== normPath) return;
-          const previews = res?.previews || {};
-          for (const d of chunk) {
-            const dto = previews[d.rel_path];
-            if (!dto) continue;
-            d.preview_thumbs = Array.isArray(dto.preview_thumbs) ? dto.preview_thumbs : [];
-            d.item_count = Number(dto.item_count) || 0;
-            updateFolderCardPreviewInPlace(d);
-          }
-        } catch (_) {}
-      }
-    }
-
-    initApp();
+        initApp();
       } catch (e) {
         errEl.textContent = e.message || "Mật khẩu không đúng!";
         errEl.classList.remove("hidden");
@@ -5342,10 +4699,15 @@
         } else if (item.media_type === "image" || item.media_type === "video") {
           const tUrl = `/api/media/thumb?path=${encodeURIComponent(item.rel_path)}&size=md&token=${encodeURIComponent(AUTH_TOKEN)}`;
           const sUrl = `/api/media/stream?path=${encodeURIComponent(item.rel_path)}&token=${encodeURIComponent(AUTH_TOKEN)}`;
+          const inspOnError = item.media_type === "video"
+            ? `this.style.display='none';`
+            : `if(!this.dataset.tried){this.dataset.tried='1';this.src='${sUrl}';}`;
           prevBox.innerHTML = `
-            <img src="${tUrl}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                 onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='${sUrl}';}" />
-            <div class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 border border-white/15 text-[10px] font-mono text-[#d4a359]">Bấm để phóng to</div>
+            ${item.media_type === "video" ? `<div class="absolute inset-0 flex items-center justify-center text-[#9e988f]/40 pointer-events-none">${iconSvg("video", "w-10 h-10")}</div>` : ""}
+            <img src="${tUrl}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300 relative z-[1]"
+                 onerror="${inspOnError}" />
+            ${item.media_type === "video" ? `<div class="absolute inset-0 flex items-center justify-center bg-black/30 z-[1] pointer-events-none"><div class="w-10 h-10 rounded-full bg-black/70 border border-[#d4a359]/50 flex items-center justify-center">${iconSvg("play", "w-4 h-4 text-[#d4a359] ml-0.5")}</div></div>` : ""}
+            <div class="absolute bottom-2 right-2 z-[2] px-2 py-0.5 rounded bg-black/80 border border-white/15 text-[10px] font-mono text-[#d4a359]">Bấm để phóng to</div>
           `;
         } else if (item.media_type === "audio") {
           prevBox.innerHTML = `<div class="flex flex-col items-center justify-center text-[#d4a359]">${iconSvg("music", "w-12 h-12")}<span class="font-mono text-[10px] mt-1">AUDIO STREAM</span></div>`;
@@ -6996,6 +6358,7 @@
       if (sizeEl) sizeEl.textContent = `${formatBytes(totalBytes)} tổng`;
 
       if (!items.length) {
+        container.classList.remove("no-item-anim");
         orderedPlayableItems = [];
         _pagedSortedItems = [];
         _pagedRenderedCount = 0;
@@ -7004,6 +6367,7 @@
       }
 
       const sorted = sortItemsList(items, sortMode);
+      container.classList.toggle("no-item-anim", sorted.length > 40);
 
       if (groupMode === "none") {
         orderedPlayableItems = sorted.filter(x => !x.is_dir);
@@ -7104,11 +6468,12 @@
         _pagedSortedItems.length,
         targetCount ? Math.max(_pagedRenderedCount, targetCount) : (_pagedRenderedCount + PAGE_CHUNK_SIZE)
       );
+      const baseIdx = _pagedRenderedCount;
       const slice = _pagedSortedItems.slice(_pagedRenderedCount, nextEnd);
       _pagedRenderedCount = nextEnd;
       const html = viewMode === "grid"
-        ? slice.map(item => renderGridCard(item)).join("")
-        : slice.map(item => renderListRow(item)).join("");
+        ? slice.map((item, i) => renderGridCard(item, baseIdx + i)).join("")
+        : slice.map((item, i) => renderListRow(item, baseIdx + i)).join("");
       wrap.insertAdjacentHTML("beforeend", html);
       const bar = document.getElementById("loadMoreBar");
       if (bar) {
@@ -7187,7 +6552,11 @@
         </div>`;
       }
       const tUrl = `/api/media/thumb?path=${encodeURIComponent(thumbs[0])}&size=sm&token=${encodeURIComponent(AUTH_TOKEN)}`;
+      const isVidThumb = /\.(mp4|m4v|mov|mkv|webm|avi|wmv|flv|ts|mts|m2ts|3gp|mpg|mpeg)$/i.test(String(thumbs[0] || ""));
       const sUrl = `/api/media/stream?path=${encodeURIComponent(thumbs[0])}&token=${encodeURIComponent(AUTH_TOKEN)}`;
+      const folderThumbErr = isVidThumb
+        ? `this.style.display='none';`
+        : `if(!this.dataset.triedStream){this.dataset.triedStream='1';this.src='${sUrl}';}else{this.style.display='none';}`;
       return `
       <div class="thumb-stage w-full h-40 bg-[#0d0d10] pt-9 pb-8 px-2.5 flex flex-col justify-end relative overflow-hidden pointer-events-none select-none">
         <div class="w-12 h-2 bg-[#c25e1a] rounded-t-md ml-1"></div>
@@ -7196,7 +6565,7 @@
             ${iconSvg("folder", "w-10 h-10")}
           </div>
           <img src="${tUrl}" loading="lazy" draggable="false" ondragstart="return false;" class="w-full h-full object-cover rounded-[5px] group-hover:scale-105 transition duration-300 relative z-[1] pointer-events-none select-none"
-               onerror="if(!this.dataset.triedStream){this.dataset.triedStream='1';this.src='${sUrl}';}else{this.style.display='none';}" />
+               onerror="${folderThumbErr}" />
         </div>
       </div>`;
     }
@@ -7220,14 +6589,17 @@
       let stageVisual = "";
       if (item.is_dir) {
         stageVisual = renderFolderPreviewBox(item);
-      } else if (item.media_type === "image" || item.media_type === "video") {
+      } else if (item.media_type === "image") {
         stageVisual = `<div class="thumb-stage w-full h-40 bg-[#0d0d10] relative overflow-hidden flex items-center justify-center pointer-events-none select-none">
           <div class="absolute inset-0 flex items-center justify-center text-[#9e988f]/40 pointer-events-none">
-            ${item.media_type === "image" ? iconSvg("image", "w-10 h-10") : iconSvg("video", "w-10 h-10")}
+            ${iconSvg("image", "w-10 h-10")}
           </div>
           <img src="${thumbUrl}" loading="lazy" draggable="false" ondragstart="return false;" class="w-full h-full object-cover group-hover:scale-105 transition duration-300 relative z-[1] pointer-events-none select-none"
                onerror="if(!this.dataset.triedStream){this.dataset.triedStream='1';this.src='${streamUrl}';}else{this.style.display='none';}" />
-          ${item.media_type === "video" ? `<div class="absolute inset-0 flex items-center justify-center bg-black/30 z-[1] pointer-events-none"><div class="w-10 h-10 rounded-full bg-black/70 border border-[#d4a359]/50 flex items-center justify-center">${iconSvg("play", "w-4 h-4 text-[#d4a359] ml-0.5")}</div></div>` : ""}
+        </div>`;
+      } else if (item.media_type === "video") {
+        stageVisual = `<div class="thumb-stage w-full h-40 bg-[#0d0d10] relative overflow-hidden flex items-center justify-center pointer-events-none select-none">
+          <div class="w-12 h-12 rounded-full bg-black/70 border border-[#d4a359]/50 flex items-center justify-center shadow-sm">${iconSvg("play", "w-5 h-5 text-[#d4a359] ml-0.5")}</div>
         </div>`;
       } else if (item.media_type === "audio") {
         stageVisual = `<div class="thumb-stage w-full h-40 bg-[#0d0d10] relative overflow-hidden flex items-center justify-center pointer-events-none select-none">
@@ -7248,7 +6620,10 @@
       const tagsHtml = (item.tags || []).map(t =>
         `<span class="eclipse-tag-pill px-1.5 py-0.5 rounded-md text-[10px] font-bold text-white select-none" style="background:${ensureContrastSafeTagColor(t.color)}">#${escapeHtml(t.name)}</span>`
       ).join("");
-      const staggerStyle = `style="--stagger-i:${Math.min(Number(idx) || 0, 16)}"`;
+      const animIdx = Number(idx) || 0;
+      const isAnimatedCard = animIdx < 24;
+      const staggerStyle = isAnimatedCard ? `style="--stagger-i:${Math.min(animIdx, 16)}"` : "";
+      const noAnimCls = isAnimatedCard ? "" : " no-item-anim";
 
       return `
       <div data-item-path="${escPath}" ${folderDropAttr} ${staggerStyle}
@@ -7257,7 +6632,7 @@
            ondragstart="return false;"
            onpointerdown="onItemPointerDown(event, '${escPath}')"
            onclick="handleItemClick('${escPath}', event)"
-           class="media-card group bg-[#111114] border ${isSelected ? 'border-[#d4a359] ring-2 ring-[#d4a359]/40' : (isInspected ? 'inspector-focused border-[#d4a359]' : 'border-white/[0.06] hover:border-[#d4a359]/45')} rounded-xl p-1 overflow-hidden flex flex-col justify-between relative transition cursor-pointer select-none shadow-sm">
+           class="media-card${noAnimCls} group bg-[#111114] border ${isSelected ? 'border-[#d4a359] ring-2 ring-[#d4a359]/40' : (isInspected ? 'inspector-focused border-[#d4a359]' : 'border-white/[0.06] hover:border-[#d4a359]/45')} rounded-xl p-1 overflow-hidden flex flex-col justify-between relative transition cursor-pointer select-none shadow-sm">
         <div class="h-40 w-full relative overflow-hidden rounded-[5px] bg-[#0d0d10]">
           ${stageVisual}
           <div class="absolute top-2 left-2 z-10 flex items-center gap-1.5">
@@ -7307,7 +6682,10 @@
       const tagsHtml = (item.tags || []).map(t =>
         `<span class="eclipse-tag-pill px-2 py-0.5 rounded-md text-[10px] font-bold text-white select-none" style="background:${ensureContrastSafeTagColor(t.color)}">#${escapeHtml(t.name)}</span>`
       ).join("");
-      const staggerStyle = `style="--stagger-i:${Math.min(Number(idx) || 0, 16)}"`;
+      const animIdx = Number(idx) || 0;
+      const isAnimatedRow = animIdx < 24;
+      const staggerStyle = isAnimatedRow ? `style="--stagger-i:${Math.min(animIdx, 16)}"` : "";
+      const noAnimCls = isAnimatedRow ? "" : " no-item-anim";
 
       const iconMap = {dir: "folder", video: "film", image: "image", audio: "music", file: "file"};
       const colorMap = {dir: "text-[#d4a359]", video: "text-[#d48149]", image: "text-[#d4a359]", audio: "text-[#d4a359]", file: "text-[#9e988f]"};
@@ -7319,7 +6697,7 @@
            ondragstart="return false;"
            onpointerdown="onItemPointerDown(event, '${escPath}')"
            onclick="handleItemClick('${escPath}', event)"
-           class="media-row group flex items-center justify-between p-2.5 bg-[#111114] hover:bg-[#18181c] border ${isSelected ? 'border-[#d4a359] bg-[#c25e1a]/15' : 'border-white/10 hover:border-[#d4a359]/40'} rounded-xl cursor-pointer transition select-none">
+           class="media-row${noAnimCls} group flex items-center justify-between p-2.5 bg-[#111114] hover:bg-[#18181c] border ${isSelected ? 'border-[#d4a359] bg-[#c25e1a]/15' : 'border-white/10 hover:border-[#d4a359]/40'} rounded-xl cursor-pointer transition select-none">
         <div class="flex items-center gap-3 min-w-0 pointer-events-none">
           <input type="checkbox" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); toggleSelect('${escPath}', event)" aria-label="Chọn ${safeName}" class="w-4 h-4 rounded pointer-events-auto" />
           ${iconSvg(iconMap[item.media_type] || "file", `w-5 h-5 shrink-0 ${colorMap[item.media_type] || "text-[#d4a359]"}`)}
@@ -11491,7 +10869,7 @@
     let activeTabId = 1;
     let _nextTabId = 2;
     const MAX_FOLDER_TABS = 6;
-    const FOLDER_PREVIEW_CHUNK_SIZE = 40;
+    const FOLDER_PREVIEW_CHUNK_SIZE = 12;
 
     function normRelPathClient(p) {
       return String(p || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
@@ -11876,12 +11254,16 @@
     // --- Desktop-Only Hover Card ---
     let _hoverCardTimer = null;
     let _hoverCardPath = null;
+    let _hoverCardVisible = false;
     let _hoverCardInitialized = false;
 
     function hideHoverCard() {
+      if (!_hoverCardVisible && !_hoverCardTimer && !_hoverCardPath) return;
       clearTimeout(_hoverCardTimer);
       _hoverCardTimer = null;
       _hoverCardPath = null;
+      if (!_hoverCardVisible) return;
+      _hoverCardVisible = false;
       const hc = document.getElementById("eclipseHoverCard");
       if (hc) {
         hc.classList.add("hidden");
@@ -11923,6 +11305,7 @@
 
       hc.classList.remove("hidden");
       hc.setAttribute("aria-hidden", "false");
+      _hoverCardVisible = true;
 
       const rect = cardEl.getBoundingClientRect();
       const cardW = hc.offsetWidth || 304;
@@ -12074,7 +11457,7 @@
       }
     }
 
-    // --- Lazy Folder Previews (>40 subdirectories) ---
+    // --- Lazy Folder Previews (>12 subdirectories) ---
     function updateFolderCardPreviewInPlace(item) {
       if (!item) return;
       const el = findItemElement(item.rel_path);
@@ -12101,7 +11484,7 @@
 
     async function maybeFetchLazyFolderPreviews(items, normPath, navToken) {
       const dirItems = (items || []).filter(it => it && it.is_dir);
-      if (dirItems.length <= 40) return;
+      if (dirItems.length <= 12) return;
 
       const pending = dirItems.filter(it =>
         (!Array.isArray(it.preview_thumbs) || it.preview_thumbs.length === 0) &&
@@ -12109,8 +11492,13 @@
       );
       if (!pending.length) return;
 
+      const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
       for (let i = 0; i < pending.length; i += FOLDER_PREVIEW_CHUNK_SIZE) {
         if (navToken !== _navLoadToken || normRelPathClient(currentPath) !== normPath) return;
+        if (i > 0) {
+          await nextFrame();
+          if (navToken !== _navLoadToken || normRelPathClient(currentPath) !== normPath) return;
+        }
         const chunk = pending.slice(i, i + FOLDER_PREVIEW_CHUNK_SIZE);
         const paths = chunk.map(d => d.rel_path);
         try {

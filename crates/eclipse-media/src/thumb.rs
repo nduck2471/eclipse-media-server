@@ -474,8 +474,11 @@ pub fn get_folder_previews_with_rel(
     }
 
     if let Ok(mut guard) = folder_preview_cache().lock() {
-        if guard.len() > 5000 {
-            guard.clear();
+        if guard.len() >= 5000 {
+            let keys_to_remove: Vec<String> = guard.keys().take(1000).cloned().collect();
+            for k in keys_to_remove {
+                guard.remove(&k);
+            }
         }
         guard.insert(cache_key, (dir_mtime, previews.clone(), total_items));
     }

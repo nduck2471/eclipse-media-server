@@ -1,5 +1,6 @@
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use axum::async_trait;
 use axum::extract::{ConnectInfo, FromRequestParts, Request, State};
@@ -176,6 +177,55 @@ pub fn extract_query_param(query: Option<&str>, keys: &[&str]) -> Option<String>
     None
 }
 
+const TRUSTED_TOKEN_CACHE_TTL: Duration = Duration::from_secs(15);
+const TRUSTED_TOKEN_CACHE_CAP: usize = 256;
+const GEO_BLOCK_CACHE_TTL: Duration = Duration::from_secs(5);
+
+fn verify_single_trusted_token(
+    state: &AppState,
+    secret_key: &str,
+    raw_token: &str,
+    client_ip: &str,
+) -> bool {
+    let token = raw_token.trim();
+    if token.is_empty() {
+        return false;
+    }
+
+    if let Ok(guard) = state.trusted_token_cache.read() {
+        if let Some(cached_at) = guard.get(token) {
+            if cached_at.elapsed() < TRUSTED_TOKEN_CACHE_TTL {
+                return true;
+            }
+        }
+    }
+
+    let ok = state
+        .db
+        .with_conn(|conn| Ok(verify_trusted_token_str(conn, secret_key, token, client_ip)))
+        .unwrap_or(false);
+
+    if ok {
+        if let Ok(mut guard) = state.trusted_token_cache.write() {
+            if guard.len() >= TRUSTED_TOKEN_CACHE_CAP {
+                guard.retain(|_, ts| ts.elapsed() < TRUSTED_TOKEN_CACHE_TTL);
+                if guard.len() >= TRUSTED_TOKEN_CACHE_CAP {
+                    if let Some(oldest_key) = guard
+                        .iter()
+                        .min_by_key(|(_, ts)| *ts)
+                        .map(|(k, _)| k.clone())
+                    {
+                        guard.remove(&oldest_key);
+                    }
+                }
+            }
+            guard.insert(token.to_string(), Instant::now());
+        }
+    }
+
+    ok
+}
+
 /// Verifies only explicit trusted-device credentials (cookie, `x-trusted-device`, or `trust_key`/`key`).
 pub fn verify_device_cert_request(
     state: &AppState,
@@ -191,11 +241,7 @@ pub fn verify_device_cert_request(
 
     let jar = CookieJar::from_headers(headers);
     if let Some(cookie_val) = jar.get(TRUSTED_COOKIE_NAME).map(|c| c.value().to_string()) {
-        let ok = state
-            .db
-            .with_conn(|conn| Ok(verify_trusted_token_str(conn, &secret_key, &cookie_val, client_ip)))
-            .unwrap_or(false);
-        if ok {
+        if verify_single_trusted_token(state, &secret_key, &cookie_val, client_ip) {
             return (true, None);
         }
     }
@@ -204,21 +250,13 @@ pub fn verify_device_cert_request(
         .get("x-trusted-device")
         .and_then(|v| v.to_str().ok())
     {
-        let ok = state
-            .db
-            .with_conn(|conn| Ok(verify_trusted_token_str(conn, &secret_key, hdr_val, client_ip)))
-            .unwrap_or(false);
-        if ok {
+        if verify_single_trusted_token(state, &secret_key, hdr_val, client_ip) {
             return (true, None);
         }
     }
 
     if let Some(q_key) = extract_query_param(query, &["trust_key"]) {
-        let ok = state
-            .db
-            .with_conn(|conn| Ok(verify_trusted_token_str(conn, &secret_key, &q_key, client_ip)))
-            .unwrap_or(false);
-        if ok {
+        if verify_single_trusted_token(state, &secret_key, &q_key, client_ip) {
             return (true, Some(q_key));
         }
     }
@@ -226,17 +264,11 @@ pub fn verify_device_cert_request(
     (false, None)
 }
 
-pub fn verify_trusted_device_request(
+pub fn verify_admin_bearer_or_query_token(
     state: &AppState,
     headers: &HeaderMap,
     query: Option<&str>,
-    client_ip: &str,
-) -> (bool, Option<String>) {
-    let (cert_ok, q_trust) = verify_device_cert_request(state, headers, query, client_ip);
-    if cert_ok {
-        return (true, q_trust);
-    }
-
+) -> bool {
     let secret_key = state
         .config
         .read()
@@ -251,9 +283,25 @@ pub fn verify_trusted_device_request(
         .or_else(|| extract_query_param(query, &["token"]));
 
     if let Some(tok) = raw_admin {
-        if verify_auth_token(&tok, &secret_key) {
-            return (true, None);
-        }
+        return verify_auth_token(&tok, &secret_key);
+    }
+
+    false
+}
+
+pub fn verify_trusted_device_request(
+    state: &AppState,
+    headers: &HeaderMap,
+    query: Option<&str>,
+    client_ip: &str,
+) -> (bool, Option<String>) {
+    let (cert_ok, q_trust) = verify_device_cert_request(state, headers, query, client_ip);
+    if cert_ok {
+        return (true, q_trust);
+    }
+
+    if verify_admin_bearer_or_query_token(state, headers, query) {
+        return (true, None);
     }
 
     (false, None)
@@ -405,10 +453,26 @@ pub async fn waf_middleware(State(state): State<AppState>, req: Request, next: N
         return resp;
     }
 
-    let geo_block_enabled = state
-        .db
-        .with_conn(|conn| Ok(get_setting(conn, "geo_block_foreign", "0") == "1"))
-        .unwrap_or(false);
+    let geo_block_enabled = {
+        let cached = state
+            .geo_block_cache
+            .read()
+            .ok()
+            .and_then(|g| *g)
+            .filter(|(_, ts)| ts.elapsed() < GEO_BLOCK_CACHE_TTL);
+        if let Some((enabled, _)) = cached {
+            enabled
+        } else {
+            let enabled = state
+                .db
+                .with_conn(|conn| Ok(get_setting(conn, "geo_block_foreign", "0") == "1"))
+                .unwrap_or(false);
+            if let Ok(mut guard) = state.geo_block_cache.write() {
+                *guard = Some((enabled, Instant::now()));
+            }
+            enabled
+        }
+    };
 
     let share_only = is_share_only_asset(&path);
     if geo_block_enabled && !share_only && !check_country_vn(&state, &client_ip, req.headers()).await
@@ -437,7 +501,7 @@ pub async fn waf_middleware(State(state): State<AppState>, req: Request, next: N
         &client_ip,
     );
     let trusted = device_trusted
-        || verify_trusted_device_request(&state, req.headers(), query_opt.as_deref(), &client_ip).0;
+        || verify_admin_bearer_or_query_token(&state, req.headers(), query_opt.as_deref());
 
     if is_request_from_public_proxy(req.headers(), &direct_ip) {
         if is_disposable_share_only_host(req.headers(), &env_file) && !share_only && !device_trusted {

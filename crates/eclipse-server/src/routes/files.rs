@@ -211,7 +211,7 @@ fn hydrate_db_file_rows(
     Ok(items)
 }
 
-const FS_LIST_SYNC_PREVIEW_CAP: usize = 40;
+const FS_LIST_SYNC_PREVIEW_CAP: usize = 12;
 const FOLDER_PREVIEWS_MAX_PATHS: usize = 50;
 const PINNED_FOLDERS_SETTING_KEY: &str = "pinned_folders_json";
 

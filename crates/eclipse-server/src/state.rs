@@ -1,7 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::Local;
 use eclipse_core::config::AppConfig;
@@ -25,6 +25,8 @@ pub struct AppState {
     pub sync_running: Arc<AtomicBool>,
     pub geo_vn_cache: Arc<Mutex<HashMap<String, bool>>>,
     pub geo_loc_cache: Arc<Mutex<HashMap<String, String>>>,
+    pub geo_block_cache: Arc<RwLock<Option<(bool, Instant)>>>,
+    pub trusted_token_cache: Arc<RwLock<HashMap<String, Instant>>>,
     pub http_client: reqwest::Client,
     pub name_index: Arc<RwLock<NameIndex>>,
     pub watcher: Arc<FsWatcherManager>,
@@ -83,6 +85,8 @@ impl AppState {
             sync_running: Arc::new(AtomicBool::new(false)),
             geo_vn_cache: Arc::new(Mutex::new(HashMap::new())),
             geo_loc_cache: Arc::new(Mutex::new(HashMap::new())),
+            geo_block_cache: Arc::new(RwLock::new(None)),
+            trusted_token_cache: Arc::new(RwLock::new(HashMap::new())),
             http_client,
             name_index,
             watcher,
@@ -110,6 +114,18 @@ impl AppState {
     pub fn index_rebuild_from_conn(&self, conn: &rusqlite::Connection) {
         if let Ok(mut idx) = self.name_index.write() {
             let _ = idx.rebuild_from_db(conn);
+        }
+    }
+
+    pub fn invalidate_geo_block_cache(&self) {
+        if let Ok(mut guard) = self.geo_block_cache.write() {
+            *guard = None;
+        }
+    }
+
+    pub fn clear_trusted_token_cache(&self) {
+        if let Ok(mut guard) = self.trusted_token_cache.write() {
+            guard.clear();
         }
     }
 

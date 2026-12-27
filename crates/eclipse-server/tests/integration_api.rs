@@ -2272,14 +2272,14 @@ async fn test_instant_search_pinned_folders_and_lazy_folder_previews() {
     .unwrap();
     assert_eq!(pin_del_j["items"].as_array().unwrap().len(), 0);
 
-    // 4. Non-blocking fs_list (>40 subdirectories) + POST /api/fs/folder-previews
+    // 4. Non-blocking fs_list (>12 subdirectories) + POST /api/fs/folder-previews
     let bulk_dir = fx.root.join("bulk_dirs");
     fs::create_dir_all(&bulk_dir).unwrap();
     let sample_png = fs::read(fx.root.join("photo.png")).unwrap();
     for i in 1..=45 {
         let sub = bulk_dir.join(format!("dir_{i:02}"));
         fs::create_dir_all(&sub).unwrap();
-        if i == 1 || i == 45 {
+        if i == 1 || i == 13 || i == 45 {
             fs::write(sub.join("pic.png"), &sample_png).unwrap();
         }
     }
@@ -2307,6 +2307,9 @@ async fn test_instant_search_pinned_folders_and_lazy_folder_previews() {
     let d01 = bulk_items.iter().find(|i| i["name"] == "dir_01").unwrap();
     assert_eq!(d01["item_count"], 1);
     assert_eq!(d01["preview_thumbs"][0], "bulk_dirs/dir_01/pic.png");
+    let d13 = bulk_items.iter().find(|i| i["name"] == "dir_13").unwrap();
+    assert_eq!(d13["item_count"], 0);
+    assert_eq!(d13["preview_thumbs"].as_array().unwrap().len(), 0);
     let d45 = bulk_items.iter().find(|i| i["name"] == "dir_45").unwrap();
     assert_eq!(d45["item_count"], 0);
     assert_eq!(d45["preview_thumbs"].as_array().unwrap().len(), 0);

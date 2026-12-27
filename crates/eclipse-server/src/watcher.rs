@@ -159,12 +159,23 @@ pub fn resolve_watched_rel_path(root_dir: &Path, abs_path: &Path) -> Option<Stri
     Some(rel)
 }
 
+enum PendingFsOp {
+    Upsert(PathBuf),
+    Delete(String),
+}
+
+enum IndexUpdate {
+    Upsert(IndexedEntry),
+    RemovePrefix(String),
+}
+
 fn process_changed_paths(
     root_dir: &Path,
     paths: impl IntoIterator<Item = PathBuf>,
     db: &DbPool,
     name_index: &RwLock<NameIndex>,
 ) {
+    let mut ops = Vec::new();
     for abs_path in paths {
         let Some(rel) = resolve_watched_rel_path(root_dir, &abs_path) else {
             continue;
@@ -172,35 +183,64 @@ fn process_changed_paths(
 
         match std::fs::symlink_metadata(&abs_path) {
             Ok(meta) => {
-                if meta.file_type().is_symlink() {
-                    continue;
-                }
-                match db.with_conn(|conn| sync_item_to_db(conn, root_dir, &abs_path)) {
-                    Ok(item) => {
-                        if let Ok(mut idx) = name_index.write() {
-                            idx.upsert(IndexedEntry::from_file_item(&item));
-                        }
-                    }
-                    Err(e) => {
-                        debug!("Watcher failed to sync '{}': {e}", abs_path.display());
-                    }
+                if !meta.file_type().is_symlink() {
+                    ops.push(PendingFsOp::Upsert(abs_path));
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                let prefix = format!("{rel}/");
-                let prefix_len = prefix.chars().count() as i64;
-                let _ = db.with_conn(|conn| {
-                    conn.execute(
-                        "DELETE FROM files WHERE rel_path = ?1 OR SUBSTR(rel_path, 1, ?2) = ?3",
-                        params![rel, prefix_len, prefix],
-                    )?;
-                    Ok(())
-                });
-                if let Ok(mut idx) = name_index.write() {
-                    idx.remove_prefix(&rel);
-                }
+                ops.push(PendingFsOp::Delete(rel));
             }
             Err(_) => {}
+        }
+    }
+
+    if ops.is_empty() {
+        return;
+    }
+
+    let index_updates = db
+        .with_conn(|conn| {
+            let mut updates = Vec::with_capacity(ops.len());
+            let tx = conn.transaction()?;
+            for op in ops {
+                match op {
+                    PendingFsOp::Upsert(abs_path) => {
+                        match sync_item_to_db(&tx, root_dir, &abs_path) {
+                            Ok(item) => {
+                                updates.push(IndexUpdate::Upsert(IndexedEntry::from_file_item(&item)));
+                            }
+                            Err(e) => {
+                                debug!("Watcher failed to sync '{}': {e}", abs_path.display());
+                            }
+                        }
+                    }
+                    PendingFsOp::Delete(rel) => {
+                        let prefix = format!("{rel}/");
+                        let prefix_len = prefix.chars().count() as i64;
+                        if let Err(e) = tx.execute(
+                            "DELETE FROM files WHERE rel_path = ?1 OR SUBSTR(rel_path, 1, ?2) = ?3",
+                            params![rel, prefix_len, prefix],
+                        ) {
+                            debug!("Watcher failed to delete '{rel}': {e}");
+                        } else {
+                            updates.push(IndexUpdate::RemovePrefix(rel));
+                        }
+                    }
+                }
+            }
+            tx.commit()?;
+            Ok(updates)
+        })
+        .unwrap_or_default();
+
+    if !index_updates.is_empty() {
+        if let Ok(mut idx) = name_index.write() {
+            for update in index_updates {
+                match update {
+                    IndexUpdate::Upsert(entry) => idx.upsert(entry),
+                    IndexUpdate::RemovePrefix(rel) => idx.remove_prefix(&rel),
+                }
+            }
         }
     }
 }

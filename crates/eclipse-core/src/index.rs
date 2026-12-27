@@ -9,6 +9,8 @@ use crate::models::FileItem;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct IndexedEntry {
     pub rel_path: String,
+    #[serde(skip)]
+    pub rel_path_lower: String,
     pub name: String,
     pub name_lower: String,
     pub is_dir: bool,
@@ -21,6 +23,7 @@ impl IndexedEntry {
     pub fn from_file_item(item: &FileItem) -> Self {
         Self {
             rel_path: item.rel_path.clone(),
+            rel_path_lower: item.rel_path.to_ascii_lowercase(),
             name: item.name.clone(),
             name_lower: item.name.to_ascii_lowercase(),
             is_dir: item.is_dir,
@@ -69,8 +72,10 @@ impl NameIndex {
             let size = row.get::<_, Option<i64>>(4)?.unwrap_or(0).max(0) as u64;
             let mtime = row.get::<_, Option<f64>>(5)?.unwrap_or(0.0);
             let name_lower = name.to_ascii_lowercase();
+            let rel_path_lower = rel_path.to_ascii_lowercase();
             Ok(IndexedEntry {
                 rel_path,
+                rel_path_lower,
                 name,
                 name_lower,
                 is_dir,
@@ -90,6 +95,9 @@ impl NameIndex {
     pub fn upsert(&mut self, mut entry: IndexedEntry) {
         if entry.name_lower.is_empty() && !entry.name.is_empty() {
             entry.name_lower = entry.name.to_ascii_lowercase();
+        }
+        if entry.rel_path_lower.is_empty() && !entry.rel_path.is_empty() {
+            entry.rel_path_lower = entry.rel_path.to_ascii_lowercase();
         }
         self.entries.insert(entry.rel_path.clone(), entry);
     }
@@ -124,10 +132,12 @@ impl NameIndex {
             if let Some(mut entry) = self.entries.remove(&key) {
                 if key == old_trimmed {
                     entry.rel_path = new_trimmed.to_string();
+                    entry.rel_path_lower = entry.rel_path.to_ascii_lowercase();
                     entry.name = new_name.to_string();
                     entry.name_lower = new_name.to_ascii_lowercase();
                 } else if let Some(rest) = key.strip_prefix(&old_prefix) {
                     entry.rel_path = format!("{new_prefix}{rest}");
+                    entry.rel_path_lower = entry.rel_path.to_ascii_lowercase();
                 }
                 self.entries.insert(entry.rel_path.clone(), entry);
             }
@@ -153,10 +163,9 @@ impl NameIndex {
         let mut file_hits: Vec<Ranked<'_>> = Vec::new();
 
         for entry in self.entries.values() {
-            let path_lower = entry.rel_path.to_ascii_lowercase();
             let all_match = tokens
                 .iter()
-                .all(|tok| entry.name_lower.contains(tok) || path_lower.contains(tok));
+                .all(|tok| entry.name_lower.contains(tok) || entry.rel_path_lower.contains(tok));
             if !all_match {
                 continue;
             }
@@ -220,6 +229,7 @@ mod tests {
     fn make_entry(rel_path: &str, name: &str, is_dir: bool, mtime: f64) -> IndexedEntry {
         IndexedEntry {
             rel_path: rel_path.to_string(),
+            rel_path_lower: rel_path.to_ascii_lowercase(),
             name: name.to_string(),
             name_lower: name.to_ascii_lowercase(),
             is_dir,
@@ -323,5 +333,22 @@ mod tests {
         let (f_lim, files_lim) = idx.search("vacation", 1);
         assert_eq!(f_lim.len(), 1);
         assert_eq!(files_lim.len(), 1);
+    }
+
+    #[test]
+    fn test_indexed_entry_serde_skips_rel_path_lower() {
+        let entry = make_entry("Trips/2025/Sunset.JPG", "Sunset.JPG", false, 123.0);
+        let json_str = serde_json::to_string(&entry).unwrap();
+        assert!(!json_str.contains("rel_path_lower"));
+
+        let deserialized: IndexedEntry = serde_json::from_str(&json_str).unwrap();
+        assert_eq!(deserialized.rel_path, "Trips/2025/Sunset.JPG");
+        assert!(deserialized.rel_path_lower.is_empty());
+
+        let mut idx = NameIndex::new();
+        idx.upsert(deserialized);
+        let (_, hits) = idx.search("trips sunset", 10);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].rel_path, "Trips/2025/Sunset.JPG");
     }
 }

@@ -555,6 +555,8 @@ pub async fn update_system_settings(
                 Json(json!({ "detail": format!("Không thể chuyển cơ sở dữ liệu Host mới: {e}") })),
             )
         })?;
+        state.invalidate_geo_block_cache();
+        state.clear_trusted_token_cache();
         state.watcher.switch_root(new_root_dir.clone());
         if state
             .sync_running
@@ -688,6 +690,7 @@ pub async fn revoke_device_access(
             })),
         ));
     }
+    state.clear_trusted_token_cache();
 
     Ok(Json(json!({
         "status": "ok",
@@ -780,6 +783,7 @@ pub async fn revoke_trusted_devices(
                 Json(json!({ "detail": format!("DB error: {e}") })),
             )
         })?;
+    state.clear_trusted_token_cache();
 
     Ok(Json(json!({
         "status": "ok",
@@ -1330,6 +1334,7 @@ pub async fn update_firewall_mode(
                 Json(json!({ "detail": format!("DB error: {e}") })),
             )
         })?;
+    state.invalidate_geo_block_cache();
 
     Ok(Json(json!({
         "geo_block_foreign": req.geo_block_foreign,
